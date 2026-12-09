@@ -63,7 +63,7 @@ defmodule AshJido.MixProject do
   defp deps do
     [
       # Runtime dependencies
-      {:ash, "~> 3.38 and >= 3.38.1"},
+      {:ash, "~> 3.40"},
       {:jido, "~> 2.4"},
       {:jido_action, "~> 2.3"},
       {:jido_signal, "~> 2.3 and >= 2.3.1"},
