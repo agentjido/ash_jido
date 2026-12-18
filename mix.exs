@@ -75,8 +75,8 @@ defmodule AshJido.MixProject do
     [
       # Runtime dependencies
       {:ash, "~> 3.31 and >= 3.37.2"},
-      # Pin Jido until a Hex release includes the pre-commit API.
-      {:jido, github: "agentjido/jido", ref: "b9dd510ab80441d69d712f45911a53413933d601", override: true},
+      # Pin Jido until a Hex release includes Jido.Joi.Adapter.
+      {:jido, github: "agentjido/jido", ref: "4ec6d523b51abf5eecbc49bcebf7659a2dce2257", override: true},
       {:zoi, "~> 0.19.0"},
 
       # Dev/Test dependencies

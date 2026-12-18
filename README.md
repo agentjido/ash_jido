@@ -130,6 +130,30 @@ The domain is part of the generated descriptor. Run-time context can contain the
 
 A caller cannot supply a different domain or set `authorize?: false`.
 
+## Reuse Ash declarations in Joi
+
+Use the V3 adapters in Jido Actions or other Joi schemas.
+
+```elixir
+alias Jido.Joi
+
+schema = Joi.object(%{
+  quantity: Joi.from!(AshJido.Type, :integer, min: 1),
+  state: Joi.from!(AshJido.Type, MyApp.Status),
+  contact: Joi.from!(AshJido.TypedStruct, MyApp.Contact)
+})
+```
+
+Use `Joi.from/3` to receive a result tuple. Wrap fields with `Joi.optional/1`
+or `Joi.nullable/1` when needed. The type adapter reuses the Action mapper.
+It supports integer and float bounds, string lengths and patterns, atom
+choices and array lengths and item constraints. Typed structs project to maps.
+
+The projection describes acceptable input. A string enum may stay a string,
+and whitespace stays intact. Ash casts the final values and enforces domain
+constraints, defaults and authorization. Do not use a projected schema alone
+as proof of a valid resource change.
+
 ## Stable contracts
 
 Generated Actions use static Zoi schemas. Unsupported custom Ash types fail at compile time unless the exposure supplies a `schema_overrides` entry.
