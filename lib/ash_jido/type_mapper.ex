@@ -103,13 +103,17 @@ defmodule AshJido.TypeMapper do
   end
 
   defp atom_schema(constraints) do
-    case Keyword.get(constraints, :one_of) do
-      values when is_list(values) and values != [] ->
-        strings = Enum.map(values, &to_string/1)
-        Zoi.union([Zoi.enum(values), Zoi.enum(strings)])
-
-      _other ->
+    case Keyword.fetch(constraints, :one_of) do
+      :error ->
         Zoi.union([Zoi.atom(), Zoi.string()])
+
+      {:ok, values} ->
+        unless is_list(values) and values != [] and Enum.all?(values, &is_atom/1) do
+          raise ArgumentError, "expected :one_of to be a nonempty list of atoms"
+        end
+
+        strings = Enum.map(values, &Atom.to_string/1)
+        Zoi.union([Zoi.enum(values), Zoi.enum(strings)])
     end
   end
 
@@ -193,8 +197,21 @@ defmodule AshJido.TypeMapper do
     |> maybe_apply(:max_length, constraints, &Zoi.max/2)
     |> maybe_apply(:min, constraints, &Zoi.min/2)
     |> maybe_apply(:max, constraints, &Zoi.max/2)
-    |> maybe_apply(:match, constraints, &Zoi.regex/2)
+    |> maybe_apply(:match, constraints, &pattern/2)
   end
+
+  defp pattern(schema, %Regex{} = regex), do: Zoi.regex(schema, regex)
+
+  # Ash stores validated patterns in this form, including inside typed structs.
+  defp pattern(schema, {Spark.Regex, :cache, [source, flags]})
+       when is_binary(source) and (is_binary(flags) or is_list(flags)) do
+    case Regex.compile(source, flags) do
+      {:ok, regex} -> Zoi.regex(schema, regex)
+      {:error, _} -> raise ArgumentError, "invalid Ash :match pattern"
+    end
+  end
+
+  defp pattern(_, _), do: raise(ArgumentError, "unsupported Ash :match pattern")
 
   defp maybe_apply(schema, key, constraints, function) do
     case Keyword.fetch(constraints, key) do
