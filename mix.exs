@@ -76,7 +76,7 @@ defmodule AshJido.MixProject do
       # Runtime dependencies
       {:ash, "~> 3.31 and >= 3.37.2"},
       # Pin Jido until a Hex release includes Jido.Joi.Adapter.
-      {:jido, github: "agentjido/jido", ref: "4ec6d523b51abf5eecbc49bcebf7659a2dce2257", override: true},
+      {:jido, github: "agentjido/jido", ref: "5dd9eb5ca4ed1e7af205cdf14c03aeb85fff811e", override: true},
       {:zoi, "~> 0.19.0"},
 
       # Dev/Test dependencies
