@@ -11,6 +11,7 @@ defmodule AshJido.Agent.Schema do
     Types.Date => :date
   }
 
+  @doc "Converts a Zoi object with named atom keys to Ash field definitions."
   @spec fields!(Zoi.schema()) :: keyword()
   def fields!(%Types.Map{fields: fields}) when is_list(fields) do
     Enum.map(fields, fn
@@ -24,6 +25,7 @@ defmodule AshJido.Agent.Schema do
 
   def fields!(_schema), do: raise(ArgumentError, "expected an object schema with named fields")
 
+  @doc "Returns the Ash type, constraints and null policy for one supported Zoi field."
   @spec field!(Zoi.schema()) :: keyword()
   def field!(%Types.Union{schemas: [%Types.Null{}, schema]}) do
     Keyword.put(field!(schema), :allow_nil?, true)

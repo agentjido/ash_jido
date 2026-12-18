@@ -47,6 +47,8 @@ defmodule AshJido.State do
     @enforce_keys [:attrs]
     defstruct [:attrs]
 
+    @type t :: %__MODULE__{attrs: map()}
+
     @impl true
     def validate(%__MODULE__{attrs: attrs} = directive) when is_map(attrs) and not is_struct(attrs),
       do: {:ok, directive}
