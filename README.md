@@ -148,6 +148,13 @@ Use `Joi.from/3` to receive a result tuple. Wrap fields with `Joi.optional/1`
 or `Joi.nullable/1` when needed. The type adapter reuses the Action mapper.
 It supports integer and float bounds, string lengths and patterns, atom
 choices and array lengths and item constraints. Typed structs project to maps.
+Use a nonempty list of atoms for `one_of`. A string pattern can be a regex,
+a pattern string or a `{pattern, flags}` tuple. Each constraint key must
+occur once and have a non-nil value.
+
+Ash normalizes numeric bounds before the adapter builds a schema. Strict
+Joi parsing of `:float` requires a float. To accept an integer as a float,
+use `Joi.parse(schema, value, coerce: true)`.
 
 The projection describes acceptable input. A string enum may stay a string,
 and whitespace stays intact. Ash casts the final values and enforces domain

@@ -77,6 +77,76 @@ defmodule AshJido.JoiAdapterTest do
     assert {:error, _} = Joi.from(AshJido.Type, {:array, :integer}, items: [minn: 3])
   end
 
+  defmodule WithPattern do
+    use Ash.TypedStruct
+
+    typed_struct do
+      field(:name, :string, allow_nil?: false, constraints: [match: ~r/^a+$/i])
+    end
+  end
+
+  test "patterns work as strings, regexes and array item constraints" do
+    for pattern <- ["^a+$", ~r/^a+$/, {"^a+$", "i"}] do
+      schema = Joi.from!(AshJido.Type, :string, match: pattern)
+      assert {:ok, "aa"} = Joi.parse(schema, "aa")
+      assert {:error, _} = Joi.parse(schema, "ab")
+    end
+
+    items = Joi.from!(AshJido.Type, {:array, :string}, items: [match: "^a+$"])
+    assert {:ok, ["aa"]} = Joi.parse(items, ["aa"])
+    assert {:error, [%{path: [1]}]} = Joi.parse(items, ["aa", "b"])
+    assert {:error, _} = Joi.from(AshJido.Type, :string, match: "[")
+    assert {:error, _} = Joi.from(AshJido.Type, :string, match: nil)
+  end
+
+  test "preserves flags from the pattern cached by Ash in a typed struct" do
+    schema = Joi.from!(AshJido.TypedStruct, WithPattern)
+    assert {:ok, %{name: "AA"}} = Joi.parse(schema, %{name: "AA"})
+    assert {:error, [%{path: [:name]}]} = Joi.parse(schema, %{name: "AB"})
+  end
+
+  test "atom choices must be a nonempty list of atoms" do
+    for invalid <- [[], "x", [:x, "y"], [1, 2], nil] do
+      assert {:error, _} = Joi.from(AshJido.Type, :atom, one_of: invalid)
+      assert {:error, _} = Joi.from(AshJido.Type, {:array, :atom}, items: [one_of: invalid])
+    end
+
+    schema = Joi.from!(AshJido.Type, :atom, one_of: [:x, :y])
+    assert {:ok, :x} = Joi.parse(schema, :x)
+    assert {:ok, "y"} = Joi.parse(schema, "y")
+    assert {:error, _} = Joi.parse(schema, :z)
+  end
+
+  test "uses the float bounds normalized by Ash, including in array items" do
+    opts = [min: "1.5", max: "2.5"]
+    schema = Joi.from!(AshJido.Type, :float, opts)
+    list = Joi.from!(AshJido.Type, {:array, :float}, items: opts)
+    assert {:ok, normalized} = Ash.Type.validate_constraints(Ash.Type.Float, opts)
+
+    for value <- [1.0, 1.5, 2.0, 2.5, 3.0] do
+      case cast(:float, value, normalized) do
+        {:ok, expected} ->
+          assert Joi.parse(schema, value) === {:ok, expected}
+          assert Joi.parse(list, [value]) === {:ok, [expected]}
+
+        {:error, _} ->
+          assert {:error, _} = Joi.parse(schema, value)
+          assert {:error, _} = Joi.parse(list, [value])
+      end
+    end
+
+    assert {:error, _} = Joi.parse(schema, 2)
+    assert {:ok, 2.0} = cast(:float, 2, normalized)
+    assert {:ok, 2.0} = Joi.parse(schema, 2, coerce: true)
+    assert {:error, _} = Joi.from(AshJido.Type, :float, min: nil)
+  end
+
+  test "unknown array types and ambiguous bounds return errors" do
+    assert {:error, _} = Joi.from(AshJido.Type, {:array, :unknown}, min_length: 1)
+    assert {:error, _} = Joi.from(AshJido.Type, :integer, min: 1, min: 3)
+    assert {:error, _} = Joi.from(AshJido.Type, {:array, :integer}, items: [min: 1, min: 3])
+  end
+
   defp cast(type, value, opts) do
     with {:ok, constraints} <- Ash.Type.init(type, opts),
          {:ok, cast} <- Ash.Type.cast_input(type, value, constraints) do

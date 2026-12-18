@@ -12,17 +12,31 @@ defmodule AshJido.Type do
 
   @impl true
   def schema(type, opts) do
-    with :ok <- check_options(type, opts),
-         {:ok, _validated} <- validate_options(type, opts) do
-      {:ok, AshJido.TypeMapper.to_zoi!(type, %{allow_nil?: false, constraints: opts})}
+    type = Ash.Type.get_type(type)
+
+    with true <- Ash.Type.ash_type?(type),
+         :ok <- check_options(type, opts),
+         {:ok, validated} <- validate_options(type, opts) do
+      constraints = projection(validated, opts)
+      {:ok, AshJido.TypeMapper.to_zoi!(type, %{allow_nil?: false, constraints: constraints})}
+    else
+      false -> {:error, "expected an Ash type"}
+      {:error, _} = error -> error
     end
   rescue
     error in [ArgumentError, Protocol.UndefinedError] -> {:error, Exception.message(error)}
   end
 
-  # Check constraint values without importing defaults from the Ash casting pipeline.
   defp validate_options(_, []), do: {:ok, []}
-  defp validate_options(type, opts), do: Ash.Type.validate_constraints(Ash.Type.get_type(type), opts)
+  defp validate_options(type, opts), do: Ash.Type.validate_constraints(type, opts)
+
+  # Keep normalized values, including array item bounds, without adding Ash casting defaults.
+  defp projection(validated, opts) do
+    Enum.map(opts, fn
+      {:items, items} -> {:items, projection(Keyword.fetch!(validated, :items), items)}
+      {key, _} -> {key, Keyword.fetch!(validated, key)}
+    end)
+  end
 
   defp check_options({:array, type}, opts) do
     with :ok <- allowed(opts, [:min_length, :max_length, :items]) do
@@ -30,9 +44,9 @@ defmodule AshJido.Type do
     end
   end
 
-  defp check_options(type, opts) when is_atom(type) do
+  defp check_options(type, opts) do
     keys =
-      case Ash.Type.get_type(type) do
+      case type do
         Ash.Type.String -> [:min_length, :max_length, :match]
         Ash.Type.Integer -> [:min, :max]
         Ash.Type.Float -> [:min, :max]
@@ -43,13 +57,16 @@ defmodule AshJido.Type do
     allowed(opts, keys)
   end
 
-  defp check_options(_, _), do: {:error, "expected an Ash type"}
-
   defp allowed(opts, keys) do
-    if Keyword.keyword?(opts) and Keyword.drop(opts, keys) == [] do
-      :ok
-    else
-      {:error, "unsupported Ash projection options, expected keys from #{inspect(keys)}"}
+    cond do
+      not Keyword.keyword?(opts) or Keyword.drop(opts, keys) != [] ->
+        {:error, "unsupported Ash projection options, expected keys from #{inspect(keys)}"}
+
+      Keyword.new(opts) != opts or Enum.any?(opts, &is_nil(elem(&1, 1))) ->
+        {:error, "Ash constraints must have unique keys and non-nil values"}
+
+      true ->
+        :ok
     end
   end
 end
