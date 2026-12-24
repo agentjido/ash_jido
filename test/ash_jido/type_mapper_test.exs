@@ -1,292 +1,154 @@
 defmodule AshJido.TypeMapperTest do
-  @moduledoc """
-  Tests for AshJido.TypeMapper module.
-
-  Tests the conversion of Ash types to NimbleOptions types,
-  which is critical for generating correct parameter schemas.
-  """
-
   use ExUnit.Case, async: true
 
-  @moduletag :capture_log
-
   alias AshJido.TypeMapper
-  alias AshJido.Test.SampleExtractionResult
 
-  describe "ash_type_to_nimble_options/2" do
-    test "maps primitive scalar types correctly" do
-      # String type
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.String, %{allow_nil?: false})
-      assert result[:type] == :string
-      assert result[:required] == true
+  defmodule Status do
+    use Ash.Type.Enum, values: [:open, :closed]
+  end
 
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.String, %{allow_nil?: true})
-      assert result[:type] == :string
-      refute Keyword.has_key?(result, :required)
+  defmodule ShortName do
+    use Ash.Type.NewType, subtype_of: :string, constraints: [min_length: 2, max_length: 8]
+  end
 
-      # Integer type
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Integer, %{allow_nil?: false})
-      assert result[:type] == :integer
-      assert result[:required] == true
+  test "maps scalar, enum, newtype, array, and typed map constraints" do
+    assert {:ok, 3} = Zoi.parse(TypeMapper.to_zoi!(:integer), 3)
+    assert {:ok, :open} = Zoi.parse(TypeMapper.to_zoi!(Status), :open)
+    assert {:ok, "open"} = Zoi.parse(TypeMapper.to_zoi!(Status), "open")
+    assert {:error, _issues} = Zoi.parse(TypeMapper.to_zoi!(ShortName), "x")
 
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Integer, %{allow_nil?: true})
-      assert result[:type] == :integer
-      refute Keyword.has_key?(result, :required)
+    array = TypeMapper.to_zoi!({:array, :integer}, %{allow_nil?: false})
+    assert {:ok, [1, 2]} = Zoi.parse(array, [1, 2])
 
-      # Float type
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Float, %{allow_nil?: false})
-      assert result[:type] == :float
-      assert result[:required] == true
-
-      # Boolean type
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Boolean, %{})
-      assert result[:type] == :boolean
-
-      # UUID type
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.UUID, %{})
-      assert result[:type] == :string
-    end
-
-    test "maps date and time types to string" do
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Date, %{})
-      assert result[:type] == :string
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.DateTime, %{})
-      assert result[:type] == :string
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Time, %{})
-      assert result[:type] == :string
-
-      # UtcDateTime falls through to default case (not explicitly handled)
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.UtcDateTime, %{})
-      assert result[:type] == :any
-    end
-
-    test "maps decimal to float" do
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Decimal, %{})
-      assert result[:type] == :float
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Decimal, %{allow_nil?: false})
-      assert result[:type] == :float
-      assert result[:required] == true
-    end
-
-    test "maps Ash DSL type short names correctly" do
-      result = TypeMapper.ash_type_to_nimble_options(:uuid, %{allow_nil?: false})
-      assert result[:type] == :string
-      assert result[:required] == true
-
-      result = TypeMapper.ash_type_to_nimble_options(:integer, %{})
-      assert result[:type] == :integer
-    end
-
-    test "maps array types recursively" do
-      # Array of strings
-      result = TypeMapper.ash_type_to_nimble_options({:array, Ash.Type.String}, %{})
-      assert result[:type] == {:list, :string}
-
-      # Array of integers
-      result =
-        TypeMapper.ash_type_to_nimble_options({:array, Ash.Type.Integer}, %{allow_nil?: false})
-
-      assert result[:type] == {:list, :integer}
-      assert result[:required] == true
-
-      # Array of floats
-      result = TypeMapper.ash_type_to_nimble_options({:array, Ash.Type.Float}, %{})
-      assert result[:type] == {:list, :float}
-    end
-
-    test "unknown types fallback to any" do
-      result = TypeMapper.ash_type_to_nimble_options(:unknown_type, %{})
-      assert result[:type] == :any
-
-      result = TypeMapper.ash_type_to_nimble_options(SomeCustomType, %{})
-      assert result[:type] == :any
-    end
-
-    test "includes description when provided" do
-      options = %{description: "User's age in years"}
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Integer, options)
-      assert result[:type] == :integer
-      assert result[:doc] == "User's age in years"
-    end
-
-    test "includes default when provided" do
-      options = %{default: 18}
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Integer, options)
-      assert result[:type] == :integer
-      assert result[:default] == 18
-    end
-
-    test "combines all options correctly" do
-      options = %{
+    map =
+      TypeMapper.to_zoi!(:map, %{
         allow_nil?: false,
-        description: "User's age in years",
-        default: 18
-      }
+        constraints: [fields: [name: [type: :string, allow_nil?: false]]]
+      })
 
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Integer, options)
+    assert {:ok, %{name: "Ada"}} = Zoi.parse(map, %{name: "Ada"})
+  end
 
-      assert result[:type] == :integer
-      assert result[:required] == true
-      assert result[:doc] == "User's age in years"
-      assert result[:default] == 18
+  test "unsupported custom types need an explicit schema" do
+    assert_raise ArgumentError, ~r/schema override/, fn ->
+      TypeMapper.to_zoi!(__MODULE__)
     end
 
-    test "handles empty options map" do
-      assert TypeMapper.ash_type_to_nimble_options(Ash.Type.String, %{}) ==
-               [type: :string]
-    end
+    override = Zoi.string()
+    assert {:ok, "value"} = TypeMapper.to_zoi!(__MODULE__, %{}, schema_override: override) |> Zoi.parse("value")
+  end
 
-    test "nil allow_nil? is treated as allowing nil" do
-      options = %{allow_nil?: nil}
+  defmodule Address do
+    use Ash.Resource, data_layer: :embedded
 
-      assert TypeMapper.ash_type_to_nimble_options(Ash.Type.String, options) ==
-               [type: :string]
-    end
-
-    test "converts Ash.Type.Atom with one_of constraints to {:in, string_values}" do
-      options = %{type: Ash.Type.Atom, constraints: [one_of: [:a, :b, :c]]}
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Atom, options)
-      assert result[:type] == {:in, ["a", "b", "c"]}
-    end
-
-    test "leaves Ash.Type.Atom as :atom when no one_of constraint" do
-      options = %{type: Ash.Type.Atom, constraints: []}
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.Atom, options)
-      assert result[:type] == :atom
-    end
-
-    test "converts {:array, Ash.Type.Atom} with items one_of to {:list, {:in, string_values}}" do
-      options = %{
-        type: {:array, Ash.Type.Atom},
-        constraints: [items: [one_of: [:individual_policy, :multi_policy, :overview]]]
-      }
-
-      result = TypeMapper.ash_type_to_nimble_options({:array, Ash.Type.Atom}, options)
-      assert result[:type] == {:list, {:in, ["individual_policy", "multi_policy", "overview"]}}
-    end
-
-    test "leaves {:array, Ash.Type.Atom} as {:list, :atom} when no items one_of constraint" do
-      options = %{type: {:array, Ash.Type.Atom}, constraints: []}
-      result = TypeMapper.ash_type_to_nimble_options({:array, Ash.Type.Atom}, options)
-      assert result[:type] == {:list, :atom}
+    attributes do
+      attribute(:street, :string, allow_nil?: false, public?: true)
+      attribute(:secret, :string, sensitive?: true, public?: true)
+      attribute(:internal, :string)
     end
   end
 
-  describe "edge cases and complex scenarios" do
-    test "nested array types" do
-      # This tests how we handle complex nested structures
-      nested_array = {:array, {:array, Ash.Type.String}}
+  defp required(type, constraints \\ []) do
+    TypeMapper.to_zoi!(type, %{allow_nil?: false, constraints: constraints})
+  end
 
-      result = TypeMapper.ash_type_to_nimble_options(nested_array, %{})
-
-      # Should handle nested arrays gracefully
-      assert result[:type] == {:list, {:list, :string}}
-    end
-
-    test "all option combinations" do
-      options = %{
-        allow_nil?: false,
-        description: "Complex field",
-        default: "default_value"
-      }
-
-      result = TypeMapper.ash_type_to_nimble_options(Ash.Type.String, options)
-
-      # Should include all provided options
-      assert Keyword.get(result, :type) == :string
-      assert Keyword.get(result, :required) == true
-      assert Keyword.get(result, :doc) == "Complex field"
-      assert Keyword.get(result, :default) == "default_value"
+  test "temporal types accept native values or wire strings" do
+    for {type, native} <- [
+          {:datetime, DateTime.utc_now()},
+          {:utc_datetime, ~U[2026-01-01 00:00:00Z]},
+          {:utc_datetime_usec, ~U[2026-01-01 00:00:00.000001Z]},
+          {:naive_datetime, ~N[2026-01-01 00:00:00]},
+          {:time, ~T[10:00:00]}
+        ] do
+      schema = required(type)
+      assert {:ok, ^native} = Zoi.parse(schema, native)
+      assert {:ok, "2026-01-01"} = Zoi.parse(schema, "2026-01-01")
+      assert {:error, _} = Zoi.parse(schema, 1)
+      assert {:error, _} = Zoi.parse(schema, nil)
     end
   end
 
-  describe "typed_struct_to_schema/1" do
-    test "converts TypedStruct module to NimbleOptions schema" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
+  test "binary is a string, term accepts anything, and atom accepts atoms or strings" do
+    assert {:ok, <<1, 2>>} = Zoi.parse(required(:binary), <<1, 2>>)
+    assert {:error, _} = Zoi.parse(required(:binary), 1)
 
-      assert is_list(schema)
-      assert Keyword.keyword?(schema)
+    assert {:ok, {:any, [1]}} = Zoi.parse(required(:term), {:any, [1]})
 
-      # Check that all expected fields are present
-      assert Keyword.has_key?(schema, :name)
-      assert Keyword.has_key?(schema, :age)
-      assert Keyword.has_key?(schema, :active)
-      assert Keyword.has_key?(schema, :score)
-      assert Keyword.has_key?(schema, :category)
-      assert Keyword.has_key?(schema, :tags)
-      assert Keyword.has_key?(schema, :start_date)
+    atom = required(:atom)
+    assert {:ok, :x} = Zoi.parse(atom, :x)
+    assert {:ok, "anything"} = Zoi.parse(atom, "anything")
+    assert {:error, _} = Zoi.parse(atom, 1)
+  end
+
+  test "maps and structs without fields accept any map" do
+    for schema <- [required(:map), required(:struct), required(:struct, instance_of: URI)] do
+      assert {:ok, %{"a" => 1}} = Zoi.parse(schema, %{"a" => 1})
+      assert {:error, _} = Zoi.parse(schema, a: 1)
     end
+  end
 
-    test "preserves field types correctly" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
+  test "structs with fields project each field" do
+    schema =
+      required(:struct,
+        fields: [
+          name: [type: :string, allow_nil?: false],
+          age: [type: :integer, constraints: [min: 0]]
+        ]
+      )
 
-      assert schema[:name][:type] == :string
-      assert schema[:age][:type] == :integer
-      assert schema[:active][:type] == :boolean
-      assert schema[:score][:type] == :float
-      assert schema[:start_date][:type] == :string
+    assert {:ok, %{name: "Ada", age: 3}} = Zoi.parse(schema, %{name: "Ada", age: 3})
+    assert {:ok, %{name: "Ada"}} = Zoi.parse(schema, %{name: "Ada"})
+    assert {:error, [%{path: [:name]}]} = Zoi.parse(schema, %{age: 3})
+    assert {:error, [%{path: [:age]}]} = Zoi.parse(schema, %{name: "Ada", age: -1})
+  end
+
+  test "embedded resource structs project public, non-sensitive attributes" do
+    schema = required(:struct, instance_of: Address)
+
+    assert {:ok, %{street: "Main"}} =
+             Zoi.parse(schema, %{street: "Main", secret: "s", internal: "i"})
+
+    assert {:error, [%{path: [:street]}]} = Zoi.parse(schema, %{secret: "s"})
+  end
+
+  test "unions accept any member type" do
+    schema = required(:union, types: [int: [type: :integer], str: [type: :string, constraints: []]])
+    assert {:ok, 1} = Zoi.parse(schema, 1)
+    assert {:ok, "a"} = Zoi.parse(schema, "a")
+    assert {:error, _} = Zoi.parse(schema, true)
+
+    bounded = required(:union, types: [int: [type: :integer, constraints: [min: 5]], str: [type: :string]])
+    assert {:ok, 5} = Zoi.parse(bounded, 5)
+    assert {:error, _} = Zoi.parse(bounded, 4)
+
+    assert_raise ArgumentError, ~r/Ash\.Type\.Union.*schema override/, fn -> required(:union) end
+
+    override = Zoi.boolean()
+    assert {:ok, true} = :union |> TypeMapper.to_zoi!(%{}, schema_override: override) |> Zoi.parse(true)
+  end
+
+  test "regex patterns apply and other pattern forms are rejected" do
+    schema = required(:string, match: ~r/^a+$/)
+    assert {:ok, "aa"} = Zoi.parse(schema, "aa")
+    assert {:error, [%{code: :invalid_format}]} = Zoi.parse(schema, "ab")
+
+    assert_raise ArgumentError, "unsupported Ash :match pattern", fn ->
+      required(:string, match: "^a+$")
     end
+  end
 
-    test "preserves array types" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
+  test "keyword field configs set presence and description" do
+    schema = TypeMapper.to_zoi!(:string, allow_nil?: false, description: "A name")
+    assert schema.meta.description == "A name"
+    assert {:ok, "x"} = Zoi.parse(schema, "x")
+    assert {:error, _} = Zoi.parse(schema, nil)
 
-      assert schema[:tags][:type] == {:list, :string}
-    end
+    assert {:ok, nil} = Zoi.parse(TypeMapper.to_zoi!(:string, allow_nil?: true), nil)
+  end
 
-    test "sets required: true for fields with allow_nil?: false" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
-
-      assert schema[:name][:required] == true
-      assert schema[:category][:required] == true
-    end
-
-    test "omits required key for optional fields" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
-
-      refute Keyword.has_key?(schema[:age], :required)
-      refute Keyword.has_key?(schema[:active], :required)
-      refute Keyword.has_key?(schema[:score], :required)
-      refute Keyword.has_key?(schema[:tags], :required)
-    end
-
-    test "preserves field descriptions as doc" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
-
-      assert schema[:name][:doc] == "The name"
-      assert schema[:age][:doc] == "The age"
-      assert schema[:score][:doc] == "Score value"
-      assert schema[:category][:doc] == "The category"
-      assert schema[:tags][:doc] == "List of tags"
-      assert schema[:start_date][:doc] == "Start date"
-    end
-
-    test "converts atom one_of constraints to {:in, values}" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
-
-      # Atom field with one_of constraint should be converted to {:in, string_values}
-      assert schema[:category][:type] == {:in, ["a", "b", "c"]}
-    end
-
-    test "converts array of atoms with one_of to {:list, {:in, values}}" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
-
-      assert schema[:roles][:type] == {:list, {:in, ["admin", "editor", "viewer"]}}
-      assert schema[:roles][:required] == true
-      assert schema[:roles][:doc] == "User roles"
-    end
-
-    test "handles fields without descriptions" do
-      schema = TypeMapper.typed_struct_to_schema(SampleExtractionResult)
-
-      # active field has no description
-      refute Keyword.has_key?(schema[:active], :doc)
-    end
+  test "uuid validation rejects non-binary values" do
+    assert :ok = TypeMapper.validate_uuid("5f07e604-3f19-4143-b835-00cb0490d620", [])
+    assert {:error, "must be a UUID"} = TypeMapper.validate_uuid(123, [])
+    assert {:error, "must be a UUID"} = TypeMapper.validate_uuid(nil, [])
   end
 end

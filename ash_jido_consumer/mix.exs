@@ -29,11 +29,12 @@ defmodule AshJidoConsumer.MixProject do
 
   defp deps do
     [
-      {:ash, "~> 3.40"},
+      {:ash, "~> 3.31 and >= 3.34.4"},
       {:ash_postgres, "~> 2.5"},
       {:ecto_sql, "~> 3.13"},
       {:postgrex, ">= 0.0.0"},
       {:picosat_elixir, "~> 0.2", only: [:dev, :test], runtime: false},
+      {:sourceror, "~> 1.7", only: [:dev, :test], runtime: false},
       {:ash_jido, path: ".."}
     ]
   end

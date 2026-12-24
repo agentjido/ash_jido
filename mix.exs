@@ -1,7 +1,7 @@
 defmodule AshJido.MixProject do
   use Mix.Project
 
-  @version "1.0.2"
+  @version "3.0.0-beta.1"
   @source_url "https://github.com/agentjido/ash_jido"
   @description "Integration between the Ash Framework and the Jido Agent ecosystem."
 
@@ -27,6 +27,20 @@ defmodule AshJido.MixProject do
       # Test Coverage
       test_coverage: [
         tool: ExCoveralls,
+        ignore_modules: [
+          AshJido,
+          AshJido.Domain.Transformers.CompileActions,
+          AshJido.Generator,
+          AshJido.Persistence.Transformers.DefineStore,
+          AshJido.Resource.Dsl,
+          AshJido.Resource.Transformers.CompilePublications,
+          AshJido.Resource.Transformers.GenerateJidoActions,
+          AshJido.Schema,
+          # Spark generates these DSL section modules from deps/spark, which coveralls.json skips.
+          AshJido.Agent.JidoAgent.Options,
+          ~r/^AshJido\.Jido\./,
+          ~r/^Mix\.Tasks\.AshJido\.Install/
+        ],
         summary: [threshold: 90],
         export: "cov"
       ],
@@ -63,25 +77,30 @@ defmodule AshJido.MixProject do
   defp deps do
     [
       # Runtime dependencies
-      {:ash, "~> 3.40"},
-      {:jido, "~> 2.4"},
-      {:jido_action, "~> 2.3"},
-      {:jido_signal, "~> 2.3 and >= 2.3.1"},
-      {:splode, "~> 0.3"},
-      {:zoi, "~> 0.18.11"},
+      {:ash, "~> 3.31 and >= 3.37.2"},
+      # Pin Jido until a Hex release includes Jido.Joi.Adapter.
+      {:jido, github: "agentjido/jido", ref: "5dd9eb5ca4ed1e7af205cdf14c03aeb85fff811e", override: true},
+      {:zoi, "~> 0.19.0"},
 
       # Dev/Test dependencies
+      {:ash_sqlite, "~> 0.2.0", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:doctor, "~> 0.22", only: :dev, runtime: false},
-      {:ex_doc, "~> 0.40.4", only: :dev, runtime: false},
+      {:doctor, "~> 0.22", only: [:dev, :test], runtime: false},
+      {:ex_doc, "~> 0.31", only: :dev, runtime: false},
       {:excoveralls, "~> 0.18", only: [:dev, :test]},
       {:git_hooks, "~> 0.8", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:igniter, "~> 0.7", only: [:dev, :test]},
       {:picosat_elixir, "~> 0.2", only: [:dev, :test], runtime: false},
+      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
       {:usage_rules, "~> 1.2", only: [:dev]}
     ]
+  end
+
+  # Plumbline requires Elixir 1.20. Keep the dependency in the lock on older versions.
+  defp plumbline_envs do
+    if Version.match?(System.version(), "~> 1.20"), do: [:dev, :test], else: []
   end
 
   defp aliases do
@@ -102,7 +121,7 @@ defmodule AshJido.MixProject do
 
   defp package do
     [
-      files: ["lib", "mix.exs", "README.md", "LICENSE", "CHANGELOG.md", "usage-rules.md"],
+      files: ["lib", "guides", "mix.exs", "README.md", "LICENSE", "CHANGELOG.md", "usage-rules.md"],
       maintainers: ["Matt Hostetler"],
       licenses: ["Apache-2.0"],
       links: %{
@@ -122,15 +141,11 @@ defmodule AshJido.MixProject do
       extras: [
         {"README.md", title: "Home"},
         {"guides/getting-started.md", title: "Getting Started"},
-        {"guides/ash-jido-demo.livemd", title: "Livebook Demo"},
-        {"guides/walkthrough-resource-to-action.md", title: "Resource to Action"},
-        {"guides/walkthrough-policy-scope-auth.md", title: "Policy, Scope, and Auth"},
-        {"guides/walkthrough-ash-postgres-consumer.md", title: "AshPostgres Consumer Harness"},
-        {"guides/walkthrough-signals-telemetry-sensors.md", title: "Signals, Telemetry, and Sensors"},
-        {"guides/walkthrough-failure-semantics.md", title: "Failure Semantics"},
-        {"guides/walkthrough-tools-and-ai.md", title: "Tools and AI Integration"},
-        {"guides/walkthrough-agent-tool-wiring.md", title: "Agent Tool Wiring"},
-        {"guides/release-notes-0-2-0.md", title: "0.2.0 Release Notes"},
+        {"guides/flow.md", title: "Jido Flow Composition"},
+        {"guides/agent-resource.md", title: "Live Agent Resources"},
+        {"guides/persistence.md", title: "Ash Persistence Adapter"},
+        {"guides/signals.md", title: "Jido Signal Publications"},
+        {"guides/v3-migration.md", title: "Migrate to Version 3"},
         {"CHANGELOG.md", title: "Changelog"},
         {"CONTRIBUTING.md", title: "Contributing"},
         {"usage-rules.md", title: "Usage Rules"}
@@ -139,26 +154,49 @@ defmodule AshJido.MixProject do
         "Start Here": [
           "README.md",
           "guides/getting-started.md",
-          "guides/ash-jido-demo.livemd"
+          "guides/v3-migration.md"
         ],
-        "Walkthroughs: Core": [
-          "guides/walkthrough-resource-to-action.md",
-          "guides/walkthrough-policy-scope-auth.md",
-          "guides/walkthrough-ash-postgres-consumer.md"
-        ],
-        "Walkthroughs: Operations": [
-          "guides/walkthrough-signals-telemetry-sensors.md",
-          "guides/walkthrough-failure-semantics.md"
-        ],
-        "Walkthroughs: Agent Integration": [
-          "guides/walkthrough-tools-and-ai.md",
-          "guides/walkthrough-agent-tool-wiring.md"
+        "Jido Integration": [
+          "guides/flow.md",
+          "guides/agent-resource.md",
+          "guides/persistence.md",
+          "guides/signals.md"
         ],
         Project: [
-          "guides/release-notes-0-2-0.md",
           "CHANGELOG.md",
           "CONTRIBUTING.md",
           "usage-rules.md"
+        ]
+      ],
+      groups_for_modules: [
+        "Actions and DSL": [
+          AshJido,
+          AshJido.ActionDescriptor,
+          AshJido.ActorScope,
+          AshJido.Error,
+          AshJido.Info,
+          AshJido.Resource.JidoAction
+        ],
+        Agents: [
+          AshJido.Agent,
+          AshJido.State,
+          AshJido.State.Update
+        ],
+        Signals: [
+          AshJido.Notifier,
+          AshJido.Publication,
+          AshJido.SignalFactory
+        ],
+        Persistence: [
+          AshJido.Persistence.Adapter,
+          AshJido.Persistence.StoreInfo
+        ],
+        Types: [
+          AshJido.Type,
+          AshJido.TypedStruct
+        ],
+        "Mix Tasks": [
+          Mix.Tasks.AshJido.Install
         ]
       ]
     ]
