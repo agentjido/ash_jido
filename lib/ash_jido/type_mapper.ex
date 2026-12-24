@@ -84,7 +84,7 @@ defmodule AshJido.TypeMapper do
       Ash.Type.DateTime -> Zoi.union([Zoi.datetime(), Zoi.string()])
       Ash.Type.UtcDatetime -> Zoi.union([Zoi.datetime(), Zoi.string()])
       Ash.Type.UtcDatetimeUsec -> Zoi.union([Zoi.datetime(), Zoi.string()])
-      Ash.Type.NaiveDatetime -> Zoi.union([Zoi.datetime(), Zoi.string()])
+      Ash.Type.NaiveDatetime -> Zoi.union([Zoi.naive_datetime(), Zoi.string()])
       Ash.Type.Time -> Zoi.union([Zoi.time(), Zoi.string()])
       Ash.Type.Binary -> Zoi.string()
       Ash.Type.Atom -> atom_schema(constraints)
@@ -170,7 +170,12 @@ defmodule AshJido.TypeMapper do
       constraints
       |> Keyword.get(:types, [])
       |> Enum.map(fn {_name, config} ->
-        base_schema(Keyword.fetch!(config, :type), Keyword.get(config, :constraints, []), opts)
+        member_constraints = Keyword.get(config, :constraints, [])
+
+        config
+        |> Keyword.fetch!(:type)
+        |> base_schema(member_constraints, opts)
+        |> apply_constraints(member_constraints)
       end)
 
     case schemas do
