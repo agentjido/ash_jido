@@ -27,3 +27,42 @@ jobs:
       test_command: mix test
       # The v3 integration branch uses a Git dependency until Jido ships the pre-commit API.
       validate_hex_package: ${{ github.ref != 'refs/heads/release/v3' && github.base_ref != 'release/v3' }}
+
+  plumbline:
+    name: Plumbline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      MIX_ENV: dev
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Beam
+        uses: erlef/setup-beam@fc68ffb90438ef2936bbb3251622353b3dcb2f93 # v1.24.0
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+
+      - name: Restore Mix and PLT caches
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            deps
+            _build
+            priv/plts
+          key: ${{ runner.os }}-plumbline-otp29-elixir1.20-${{ hashFiles('mix.lock', 'mix.exs') }}
+          restore-keys: |
+            ${{ runner.os }}-plumbline-otp29-elixir1.20-
+
+      - name: Install dependencies
+        run: mix deps.get --check-locked
+
+      - name: Compile
+        run: mix compile --warnings-as-errors
+
+      # Reads saved evidence only. Live LLM reviews never run in CI.
+      - name: Assess with Plumbline
+        run: mix plumbline

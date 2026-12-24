@@ -36,6 +36,9 @@ defmodule AshJido.MixProject do
           AshJido.Resource.Transformers.CompilePublications,
           AshJido.Resource.Transformers.GenerateJidoActions,
           AshJido.Schema,
+          # Spark generates these DSL section modules from deps/spark, which coveralls.json skips.
+          AshJido.Agent.JidoAgent.Options,
+          ~r/^AshJido\.Jido\./,
           ~r/^Mix\.Tasks\.AshJido\.Install/
         ],
         summary: [threshold: 90],
@@ -83,15 +86,21 @@ defmodule AshJido.MixProject do
       {:ash_sqlite, "~> 0.2.0", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:doctor, "~> 0.22", only: :dev, runtime: false},
+      {:doctor, "~> 0.22", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
       {:excoveralls, "~> 0.18", only: [:dev, :test]},
       {:git_hooks, "~> 0.8", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:igniter, "~> 0.7", only: [:dev, :test]},
       {:picosat_elixir, "~> 0.2", only: [:dev, :test], runtime: false},
+      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
       {:usage_rules, "~> 1.2", only: [:dev]}
     ]
+  end
+
+  # Plumbline requires Elixir 1.20. Keep the dependency in the lock on older versions.
+  defp plumbline_envs do
+    if Version.match?(System.version(), "~> 1.20"), do: [:dev, :test], else: []
   end
 
   defp aliases do
@@ -157,6 +166,37 @@ defmodule AshJido.MixProject do
           "CHANGELOG.md",
           "CONTRIBUTING.md",
           "usage-rules.md"
+        ]
+      ],
+      groups_for_modules: [
+        "Actions and DSL": [
+          AshJido,
+          AshJido.ActionDescriptor,
+          AshJido.ActorScope,
+          AshJido.Error,
+          AshJido.Info,
+          AshJido.Resource.JidoAction
+        ],
+        Agents: [
+          AshJido.Agent,
+          AshJido.State,
+          AshJido.State.Update
+        ],
+        Signals: [
+          AshJido.Notifier,
+          AshJido.Publication,
+          AshJido.SignalFactory
+        ],
+        Persistence: [
+          AshJido.Persistence.Adapter,
+          AshJido.Persistence.StoreInfo
+        ],
+        Types: [
+          AshJido.Type,
+          AshJido.TypedStruct
+        ],
+        "Mix Tasks": [
+          Mix.Tasks.AshJido.Install
         ]
       ]
     ]
