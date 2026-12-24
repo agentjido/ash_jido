@@ -2,11 +2,10 @@ defmodule AshJido.Notifier do
   @moduledoc """
   Ash notifier that publishes Jido signals when configured resource actions complete.
 
-  Add this notifier to resource definitions to enable reactive publications:
+  AshJido attaches this notifier to any resource that declares a publication:
 
       use Ash.Resource,
-        extensions: [AshJido],
-        notifiers: [AshJido.Notifier]
+        extensions: [AshJido]
 
       jido do
         signal_bus MyApp.SignalBus
@@ -64,7 +63,7 @@ defmodule AshJido.Notifier do
 
   @impl Ash.Notifier
   def requires_original_data?(resource, action) do
-    case AshJido.Info.publications(resource) do
+    case publications(resource) do
       {:ok, publications} ->
         publications
         |> Enum.filter(&(action.name in (&1.actions || [])))
@@ -80,7 +79,7 @@ defmodule AshJido.Notifier do
   end
 
   defp matching_publications(resource, action_name) do
-    case AshJido.Info.publications(resource) do
+    case publications(resource) do
       {:ok, publications} ->
         publications
         |> Enum.filter(&(action_name in (&1.actions || [])))
@@ -95,7 +94,7 @@ defmodule AshJido.Notifier do
   end
 
   defp signal_bus(resource) do
-    case AshJido.Info.signal_bus(resource) do
+    case Spark.Dsl.Extension.fetch_opt(resource, [:jido], :signal_bus) do
       {:ok, configured_bus} ->
         resolve_bus(configured_bus)
 
@@ -104,6 +103,11 @@ defmodule AshJido.Notifier do
         |> resolve_bus()
     end
   end
+
+  # Read Spark data directly. AshJido.Info depends on the AshJido extension at
+  # compile time, and the extension attaches this notifier, so calling Info here
+  # would create a compile-connected cycle.
+  defp publications(resource), do: Spark.Dsl.Extension.fetch_persisted(resource, :jido_publications)
 
   defp resolve_bus(nil), do: {:error, :no_signal_bus}
 

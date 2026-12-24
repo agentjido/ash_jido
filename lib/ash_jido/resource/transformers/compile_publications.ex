@@ -28,7 +28,23 @@ defmodule AshJido.Resource.Transformers.CompilePublications do
       |> Enum.filter(&match?(%Publication{}, &1))
       |> Enum.map(&validate_publication!(&1, resource, action_names, dsl_state))
 
-    {:ok, Transformer.persist(dsl_state, :jido_publications, publications)}
+    dsl_state
+    |> Transformer.persist(:jido_publications, publications)
+    |> attach_notifier(publications)
+    |> then(&{:ok, &1})
+  end
+
+  # A publication only emits through AshJido.Notifier, so attach it when the
+  # resource declares publications and does not list the notifier already.
+  defp attach_notifier(dsl_state, []), do: dsl_state
+
+  defp attach_notifier(dsl_state, _publications) do
+    notifiers = Transformer.get_persisted(dsl_state, :notifiers, [])
+    simple = Transformer.get_persisted(dsl_state, :simple_notifiers, [])
+
+    if AshJido.Notifier in notifiers or AshJido.Notifier in simple,
+      do: dsl_state,
+      else: Transformer.persist(dsl_state, :notifiers, notifiers ++ [AshJido.Notifier])
   end
 
   defp validate_publication!(publication, resource, action_names, dsl_state) do

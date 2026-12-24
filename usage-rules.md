@@ -112,7 +112,7 @@ Configure Jido with `{AshJido.Persistence.Adapter, resource: MyApp.JidoStore}`.
 
 ## Signal rules
 
-- Add `AshJido.Notifier` to the Ash resource.
+- A `publish` entry attaches `AshJido.Notifier` to the resource. Do not add a second notifier for the same events.
 - Use an explicit signal type for every `publish` declaration.
 - Select a small public payload.
 - Sensitive and private fields must not enter signal data.
