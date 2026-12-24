@@ -61,6 +61,47 @@ defmodule AshJido.V3CompilerTest do
     refute Code.ensure_loaded?(ConflictingDomain.Jido.GetUser)
   end
 
+  test "a resource rejects domain exposures" do
+    assert_raise ArgumentError, ~r/`expose` belongs in the domain/, fn ->
+      defmodule ResourceWithExpose do
+        use Ash.Resource, domain: AshJido.Test.Domain, data_layer: Ash.DataLayer.Ets, extensions: [AshJido]
+
+        attributes do
+          uuid_primary_key(:id)
+        end
+
+        actions do
+          defaults([:read])
+        end
+
+        jido do
+          expose(:get_user)
+        end
+      end
+    end
+  end
+
+  test "a domain rejects resource-only publications, stores and signal buses" do
+    assert_raise ArgumentError, ~r/publish, persistence_store, signal_bus belongs in a resource/, fn ->
+      defmodule DomainWithResourceEntries do
+        use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJido]
+
+        resources do
+          resource AshJido.Test.User do
+            define(:get_user, action: :read, get_by: [:id])
+          end
+        end
+
+        jido do
+          signal_bus(:some_bus)
+          expose(:get_user)
+          publish(:register, "user.registered")
+          persistence_store()
+        end
+      end
+    end
+  end
+
   test "schemas are static Zoi schemas with explicit controls" do
     list_schema = Domain.Jido.ListUsers.schema()
 

@@ -10,8 +10,7 @@ Generated Actions do not emit a second event. This prevents two signals for one 
 defmodule MyApp.Blog.Post do
   use Ash.Resource,
     domain: MyApp.Blog,
-    extensions: [AshJido],
-    notifiers: [AshJido.Notifier]
+    extensions: [AshJido]
 
   jido do
     signal_bus MyApp.SignalBus
@@ -26,6 +25,9 @@ defmodule MyApp.Blog.Post do
   end
 end
 ```
+
+AshJido attaches `AshJido.Notifier` to any resource with a `publish` entry.
+Listing it in `notifiers:` as well is allowed and still sends one signal.
 
 Each publication needs an explicit signal type. `signal_bus` can be a bus name or an MFA that returns the bus. If the resource does not set it, the notifier reads `config :ash_jido, :signal_bus`.
 

@@ -3,6 +3,7 @@ defmodule AshJido.Resource.Transformers.GenerateJidoActions do
 
   use Spark.Dsl.Transformer
 
+  alias AshJido.Domain.Exposure
   alias AshJido.Generator
   alias AshJido.Resource.JidoAction
   alias Spark.Dsl.Transformer
@@ -20,10 +21,16 @@ defmodule AshJido.Resource.Transformers.GenerateJidoActions do
 
   defp compile_resource(dsl_state) do
     resource = Transformer.get_persisted(dsl_state, :module)
+    entities = Transformer.get_entities(dsl_state, [:jido])
+
+    if Enum.any?(entities, &match?(%Exposure{}, &1)) do
+      raise ArgumentError,
+            "AshJido: `expose` belongs in the domain's jido section; " <>
+              "use `action` on #{inspect(resource)}"
+    end
 
     descriptors =
-      dsl_state
-      |> Transformer.get_entities([:jido])
+      entities
       |> Enum.filter(&match?(%JidoAction{}, &1))
       |> Enum.map(&Generator.resource_action_descriptor(resource, &1, dsl_state))
 

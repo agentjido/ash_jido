@@ -1,6 +1,8 @@
 defmodule AshJido.PersistenceAdapterTest do
   use ExUnit.Case, async: false
 
+  import ExUnit.CaptureLog
+
   alias AshJido.Persistence.Adapter
 
   alias AshJido.PersistenceAdapterTest.{
@@ -382,12 +384,13 @@ defmodule AshJido.PersistenceAdapterTest do
       assert {:error, :storage_operation_failed} = Adapter.get(key, faulty(:read_error))
     end
 
-    test "get reports raised and thrown failures as adapter failures", %{key: key} do
-      assert {:error, {:adapter_failure, message}} = Adapter.get(key, faulty(:read_raise))
-      assert message =~ "injected read failure"
+    test "get redacts raised and thrown failures and logs them", %{key: key} do
+      {result, log} = with_log(fn -> Adapter.get(key, faulty(:read_raise)) end)
+      assert result == {:error, {:adapter_failure, :storage_operation_failed}}
+      assert log =~ "AshJido persistence get failed unexpectedly"
+      assert log =~ "injected read failure"
 
-      assert {:error, {:adapter_failure, {:throw, :injected_read_throw}}} =
-               Adapter.get(key, faulty(:read_throw))
+      assert {:error, {:adapter_failure, :storage_operation_failed}} = Adapter.get(key, faulty(:read_throw))
     end
 
     test "put reports a failed write as indeterminate", %{key: key} do
@@ -400,11 +403,8 @@ defmodule AshJido.PersistenceAdapterTest do
     end
 
     test "put reports raised and thrown failures as indeterminate", %{key: key} do
-      assert {:error, {:indeterminate, message}} = Adapter.put(key, "v", faulty(:raise))
-      assert message =~ "injected change failure"
-
-      assert {:error, {:indeterminate, {:throw, :injected_change_throw}}} =
-               Adapter.put(key, "v", faulty(:throw))
+      assert {:error, {:indeterminate, :storage_operation_failed}} = Adapter.put(key, "v", faulty(:raise))
+      assert {:error, {:indeterminate, :storage_operation_failed}} = Adapter.put(key, "v", faulty(:throw))
     end
 
     test "insert distinguishes conflicts from other create failures", %{key: key} do
@@ -423,12 +423,10 @@ defmodule AshJido.PersistenceAdapterTest do
     end
 
     test "compare-and-swap reports raised and thrown failures as indeterminate", %{key: key} do
-      assert {:error, {:indeterminate, message}} =
+      assert {:error, {:indeterminate, :storage_operation_failed}} =
                Adapter.compare_and_swap(key, :not_found, "v", faulty(:raise))
 
-      assert message =~ "injected change failure"
-
-      assert {:error, {:indeterminate, {:throw, :injected_change_throw}}} =
+      assert {:error, {:indeterminate, :storage_operation_failed}} =
                Adapter.compare_and_swap(key, :not_found, "v", faulty(:throw))
     end
 
@@ -450,10 +448,8 @@ defmodule AshJido.PersistenceAdapterTest do
       assert {:error, {:indeterminate, :storage_operation_failed}} = Adapter.delete(key, faulty(:read_error))
       assert {:error, {:indeterminate, :storage_operation_failed}} = Adapter.delete(key, faulty(:error))
 
-      assert {:error, {:indeterminate, message}} = Adapter.delete(key, faulty(:raise))
-      assert message =~ "injected change failure"
-
-      assert {:error, {:indeterminate, {:throw, :injected_change_throw}}} = Adapter.delete(key, faulty(:throw))
+      assert {:error, {:indeterminate, :storage_operation_failed}} = Adapter.delete(key, faulty(:raise))
+      assert {:error, {:indeterminate, :storage_operation_failed}} = Adapter.delete(key, faulty(:throw))
       assert {:ok, "one", _token} = Adapter.get(key, faulty(nil))
     end
   end
