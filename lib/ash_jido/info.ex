@@ -21,13 +21,19 @@ defmodule AshJido.Info do
     |> Enum.map(& &1.module)
   end
 
-  @doc "Returns the signal bus configured for the resource"
-  @spec signal_bus(Ash.Resource.t()) :: {:ok, term()} | :error
+  @doc "Returns the signal bus configured for the resource. Use `jido_signal_bus/1` instead."
+  @deprecated "Use AshJido.Info.jido_signal_bus/1 instead"
+  @spec signal_bus(Ash.Resource.t()) :: {:ok, atom() | mfa()} | :error
   def signal_bus(resource) do
     Spark.Dsl.Extension.fetch_opt(resource, [:jido], :signal_bus)
   end
 
-  @doc "Returns all compiled publication configs for the resource"
+  @doc """
+  Returns all compiled publication configs for the resource.
+
+  Returns `{:ok, []}` for an AshJido resource without publications and
+  `:error` for a domain or an Ash resource without the AshJido extension.
+  """
   @spec publications(Ash.Resource.t()) :: {:ok, [AshJido.Publication.t()]} | :error
   def publications(resource) do
     Spark.Dsl.Extension.fetch_persisted(resource, :jido_publications)

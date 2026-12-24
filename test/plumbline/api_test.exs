@@ -82,7 +82,7 @@ defmodule AshJido.PublicAPITest do
     @spec jido_signal_bus!(dsl_or_extended :: map() | module()) :: atom() | mfa() | no_return()
     @spec jido_signal_bus(dsl_or_extended :: map() | module()) :: :error | {:ok, atom() | mfa()}
     @spec publications(Ash.Resource.t()) :: :error | {:ok, [AshJido.Publication.t()]}
-    @spec signal_bus(Ash.Resource.t()) :: :error | {:ok, term()}
+    @spec signal_bus(Ash.Resource.t()) :: :error | {:ok, atom() | mfa()}
   end
 
   public_api AshJido.Notifier do
