@@ -105,6 +105,25 @@ defmodule AshJido.JoiAdapterTest do
     assert {:error, [%{path: [:name]}]} = Joi.parse(schema, %{name: "AB"})
   end
 
+  defmodule WithUnsupportedField do
+    use Ash.TypedStruct
+
+    typed_struct do
+      field(:email, :ci_string, allow_nil?: false)
+    end
+  end
+
+  test "typed structs report unsupported fields and reject options" do
+    assert {:error, message} = Joi.from(AshJido.TypedStruct, WithUnsupportedField)
+    assert message =~ "does not support Ash type Ash.Type.CiString"
+
+    assert {:error, "expected an Ash.TypedStruct module without options"} =
+             Joi.from(AshJido.TypedStruct, AshJido.Test.SampleExtractionResult, strict: true)
+
+    assert {:error, "expected an Ash.TypedStruct module without options"} =
+             AshJido.TypedStruct.schema("not a module", [])
+  end
+
   test "atom choices must be a nonempty list of atoms" do
     for invalid <- [[], "x", [:x, "y"], [1, 2], nil] do
       assert {:error, _} = Joi.from(AshJido.Type, :atom, one_of: invalid)
