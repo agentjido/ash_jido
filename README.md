@@ -40,17 +40,17 @@ Or use Igniter:
 mix igniter.install ash_jido
 ```
 
-This README documents the `release/v3` branch. Hex `3.0.0-beta.1` predates
-the Joi adapters, Agent resources, Ash-backed Agent state and actor references.
-To use them before the next Hex release, depend on the branch:
+This README documents version 3 on `main`. Hex `3.0.0-beta.1` predates the
+Joi adapters, Agent resources, Ash-backed Agent state and actor references.
+To use them before the next Hex release, depend on `main`:
 
 ```elixir
-{:ash_jido, github: "agentjido/ash_jido", branch: "release/v3"}
+{:ash_jido, github: "agentjido/ash_jido", branch: "main"}
 ```
 
-The branch pins the consolidated `jido` package to a GitHub commit that
-includes the pre-commit API. Publishing it on Hex requires a Jido Hex release
-with that API.
+`main` pins the consolidated `jido` package to a GitHub commit that includes
+the pre-commit API. Publishing it on Hex requires a Jido Hex release with that
+API. AshJido 1.x for Jido 2 is maintained on the `v2.x` branch.
 
 To expose live Jido Agents through Ash, see the [Agent resource guide](guides/agent-resource.md).
 

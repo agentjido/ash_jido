@@ -6,7 +6,7 @@ on:
   push:
     branches:
       - main
-      - release/v3
+      - v2.x
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,11 +22,13 @@ jobs:
     uses: agentjido/github-actions/.github/workflows/jido-ci.yml@v5
     secrets: inherit
     with:
+      runner: blacksmith-2vcpu-ubuntu-2404
       credo_command: mix credo --min-priority higher
-      docs_command: mix docs -f html
+      docs_command: mix docs -f html -f markdown
       test_command: mix test
-      # The v3 integration branch uses a Git dependency until Jido ships the pre-commit API.
-      validate_hex_package: ${{ github.ref != 'refs/heads/release/v3' && github.base_ref != 'release/v3' }}
+      # Version 3 depends on a Jido Git commit until Jido ships the pre-commit API on Hex.
+      # Hex rejects Git dependencies, so enable this check once that release exists.
+      validate_hex_package: false
 
   plumbline:
     name: Plumbline

@@ -8,8 +8,9 @@ Version 3 is a new contract for Jido version 3. Review generated module names, i
 {:ash_jido, "~> 3.0.0-beta.1"}
 ```
 
-The `release/v3` branch pins the consolidated `jido` package to the GitHub
-commit that adds the pre-commit API. Remove separate `jido_action` and
+The `main` branch pins the consolidated `jido` package to the GitHub
+commit that adds the pre-commit API. AshJido 1.x for Jido 2 stays on the
+`v2.x` branch. Remove separate `jido_action` and
 `jido_signal` dependencies. If your application declares `jido` directly,
 use the same pin while testing this branch.
 
