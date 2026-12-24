@@ -19,9 +19,6 @@ defmodule AshJido.Persistence.StoreInfo do
          :ok <- validate_actions(resource),
          :ok <- validate_data_layer(resource) do
       :ok
-    else
-      {:error, _reason} = error -> error
-      false -> {:error, "resource is invalid"}
     end
   rescue
     error -> {:error, Exception.message(error)}

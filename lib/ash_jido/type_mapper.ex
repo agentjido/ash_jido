@@ -52,12 +52,8 @@ defmodule AshJido.TypeMapper do
 
     cond do
       Ash.Type.NewType.new_type?(resolved) ->
-        subtype_constraints =
-          if function_exported?(resolved, :subtype_constraints, 0),
-            do: resolved.subtype_constraints(),
-            else: []
-
-        merged_constraints = Keyword.merge(subtype_constraints, constraints)
+        # `use Ash.Type.NewType` always defines subtype_constraints/0.
+        merged_constraints = Keyword.merge(resolved.subtype_constraints(), constraints)
 
         resolved
         |> Ash.Type.NewType.subtype_of()
@@ -82,8 +78,6 @@ defmodule AshJido.TypeMapper do
       Ash.Type.UUID -> Zoi.string() |> Zoi.refine({__MODULE__, :validate_uuid, []})
       Ash.Type.Date -> Zoi.union([Zoi.date(), Zoi.string()])
       Ash.Type.DateTime -> Zoi.union([Zoi.datetime(), Zoi.string()])
-      Ash.Type.UtcDatetime -> Zoi.union([Zoi.datetime(), Zoi.string()])
-      Ash.Type.UtcDatetimeUsec -> Zoi.union([Zoi.datetime(), Zoi.string()])
       Ash.Type.NaiveDatetime -> Zoi.union([Zoi.naive_datetime(), Zoi.string()])
       Ash.Type.Time -> Zoi.union([Zoi.time(), Zoi.string()])
       Ash.Type.Binary -> Zoi.string()
@@ -92,7 +86,6 @@ defmodule AshJido.TypeMapper do
       Ash.Type.Struct -> struct_schema(constraints)
       Ash.Type.Union -> union_schema(constraints, opts)
       Ash.Type.Term -> Zoi.any()
-      {:array, inner_type} -> base_schema({:array, inner_type}, constraints, opts)
       resolved -> custom_schema!(ash_type, resolved, opts)
     end
   end
