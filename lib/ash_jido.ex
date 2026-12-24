@@ -62,10 +62,6 @@ defmodule AshJido do
   @doc """
   Returns the version of AshJido.
   """
+  @spec version() :: String.t()
   def version, do: @version
-
-  @doc false
-  def explain(dsl_state, opts) do
-    Spark.Dsl.Extension.explain(dsl_state, __MODULE__, nil, opts)
-  end
 end

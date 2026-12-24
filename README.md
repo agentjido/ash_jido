@@ -40,9 +40,17 @@ Or use Igniter:
 mix igniter.install ash_jido
 ```
 
-The `release/v3` branch pins the consolidated `jido` package to a GitHub
-commit that includes the pre-commit API. Publishing this branch on Hex requires
-a Jido Hex release with that API.
+This README documents the `release/v3` branch. Hex `3.0.0-beta.1` predates
+the Joi adapters, Agent resources, Ash-backed Agent state and actor references.
+To use them before the next Hex release, depend on the branch:
+
+```elixir
+{:ash_jido, github: "agentjido/ash_jido", branch: "release/v3"}
+```
+
+The branch pins the consolidated `jido` package to a GitHub commit that
+includes the pre-commit API. Publishing it on Hex requires a Jido Hex release
+with that API.
 
 To expose live Jido Agents through Ash, see the [Agent resource guide](guides/agent-resource.md).
 
@@ -54,7 +62,7 @@ Define normal Ash actions and public domain code interfaces:
 defmodule MyApp.Accounts.User do
   use Ash.Resource,
     domain: MyApp.Accounts,
-    data_layer: AshPostgres.DataLayer
+    data_layer: Ash.DataLayer.Ets
 
   attributes do
     uuid_primary_key :id
@@ -101,6 +109,9 @@ This creates these normal Jido Actions:
 - `MyApp.Accounts.Jido.GetUser`
 - `MyApp.Accounts.Jido.ListUsers`
 
+`AshJido.Info.action_modules(MyApp.Accounts)` lists them, and
+`AshJido.Info.descriptors/1` returns their compiled descriptors.
+
 ## Run a generated Action
 
 ```elixir
@@ -108,7 +119,7 @@ This creates these normal Jido Actions:
   Jido.Exec.run(
     MyApp.Accounts.Jido.RegisterUser,
     %{name: "Ada", email: "ada@example.com"},
-    %{ash: %{actor: current_user, tenant: tenant}}
+    %{ash: %{actor: current_user}}
   )
 
 %{
@@ -128,11 +139,28 @@ The domain is part of the generated descriptor. Run-time context can contain the
 - `timeout`
 - `authorize?: true`
 
-A caller cannot supply a different domain or set `authorize?: false`.
+Pass the caller's Ash actor as `actor`, and a `tenant` for a multitenant
+resource. This domain has no policies, so `%{}` also works.
+
+A caller cannot supply a different domain or set `authorize?: false`. Either
+key makes the call return `{:error, %Jido.Error.InternalError{}}` without
+running the Ash action. Other keys are ignored.
+
+When the Ash action fails, the call returns `{:error, error}` with a redacted
+Jido error. Match on `error.details.reason`:
+
+- `:invalid_input`, with field messages in `error.details.fields`
+- `:not_found`
+- `:forbidden`
+- `:conflict`
+- `:timeout`
+- `:internal`
 
 ## Reuse Ash declarations in Joi
 
-Use the V3 adapters in Jido Actions or other Joi schemas.
+`Jido.Joi` is Jido's schema facade. Joi schemas are ordinary Zoi schemas, so
+these adapters build the same kind of schema as generated Actions. Use them in
+Jido Actions or other Joi schemas.
 
 ```elixir
 alias Jido.Joi
@@ -187,9 +215,11 @@ defmodule MyApp.Accounts.User do
     domain: MyApp.Accounts,
     extensions: [AshJido]
 
+  # Attributes and actions as above.
+
   jido do
     action :register
-    action :update_profile, identity: :unique_email
+    action :read, name: "list_users"
   end
 end
 ```
@@ -220,7 +250,7 @@ end
 Jido.Exec.run(
   MyApp.Flows.RegisterAndFetch,
   %{name: "Ada", email: "ada@example.com"},
-  context
+  %{ash: %{actor: current_user}}
 )
 ```
 
@@ -230,6 +260,7 @@ AshJido does not provide a Flow wrapper. Flow steps keep separate Ash transactio
 
 - [Getting started](guides/getting-started.md)
 - [Jido Flow composition](guides/flow.md)
+- [Live Agent resources](guides/agent-resource.md)
 - [Ash persistence adapter](guides/persistence.md)
 - [Jido Signal publications](guides/signals.md)
 - [Migration from AshJido v1](guides/v3-migration.md)

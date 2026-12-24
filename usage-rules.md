@@ -106,8 +106,8 @@ Configure Jido with `{AshJido.Persistence.Adapter, resource: MyApp.JidoStore}`.
 
 - The production data layer must support atomic query updates.
 - Do not implement compare-and-swap as a read followed by a write.
-- Treat `:conflict` as a stale writer.
-- Treat an indeterminate write as unknown and restore before retrying.
+- Treat `{:error, :conflict}` as a stale writer.
+- Treat `{:error, {:indeterminate, reason}}` from a write as unknown and restore before retrying.
 - Do not store business records in the persistence byte store.
 
 ## Signal rules

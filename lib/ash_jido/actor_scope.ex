@@ -12,8 +12,14 @@ defmodule AshJido.ActorScope do
   @callback reference(actor :: term(), context :: map()) :: {:ok, actor_reference()} | {:error, term()}
   @callback resolve_actor(actor_reference(), context :: map()) :: {:ok, Ash.Resource.Record.t()} | {:error, term()}
 
-  @doc "Builds a Jido caller context with only a portable Ash actor reference and tenant."
-  @spec caller_context(term(), term()) :: {:ok, map()} | {:error, atom()}
+  @doc """
+  Builds a Jido caller context with only a portable Ash actor reference and tenant.
+
+  Returns `{:error, :invalid_tenant}` unless the tenant is `nil` or a string.
+  Returns `{:error, :invalid_actor_reference}` when no resolver is configured
+  or the resolver does not return a valid reference.
+  """
+  @spec caller_context(term(), term()) :: {:ok, map()} | {:error, :invalid_tenant | :invalid_actor_reference}
   def caller_context(actor, tenant) when is_nil(tenant) or is_binary(tenant) do
     scope = if is_nil(tenant), do: %{}, else: %{tenant: tenant}
 
