@@ -5,6 +5,8 @@ defmodule AshJido.Domain.Transformers.CompileActions do
 
   alias AshJido.Domain.Exposure
   alias AshJido.Generator
+  alias AshJido.Persistence.Store
+  alias AshJido.Publication
   alias AshJido.Resource.JidoAction
   alias Spark.Dsl.Transformer
 
@@ -24,6 +26,7 @@ defmodule AshJido.Domain.Transformers.CompileActions do
   defp compile_domain(dsl_state, references) do
     domain = Transformer.get_persisted(dsl_state, :module)
     entities = Transformer.get_entities(dsl_state, [:jido])
+    reject_resource_entries!(domain, dsl_state, entities)
     exposures = Enum.filter(entities, &match?(%Exposure{}, &1))
     direct_actions = Enum.filter(entities, &match?(%JidoAction{}, &1))
 
@@ -36,6 +39,24 @@ defmodule AshJido.Domain.Transformers.CompileActions do
     actions = Enum.map(direct_actions, &Generator.domain_action_descriptor(domain, &1))
 
     Generator.compile_actions(dsl_state, interfaces ++ actions, unique_names?: true)
+  end
+
+  # Publications, persistence stores and the signal bus act on one resource.
+  # A domain would ignore them, so reject them where they are declared.
+  defp reject_resource_entries!(domain, dsl_state, entities) do
+    names =
+      Enum.flat_map(entities, fn
+        %Publication{} -> ["publish"]
+        %Store{} -> ["persistence_store"]
+        _entity -> []
+      end) ++
+        if(is_nil(Transformer.get_option(dsl_state, [:jido], :signal_bus)), do: [], else: ["signal_bus"])
+
+    if names != [] do
+      raise ArgumentError,
+            "AshJido: #{names |> Enum.uniq() |> Enum.join(", ")} belongs in a resource's jido section, " <>
+              "not in domain #{inspect(domain)}"
+    end
   end
 
   defp resolve_interface!(domain, references, %Exposure{} = exposure) do
