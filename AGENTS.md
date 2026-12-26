@@ -12,7 +12,7 @@
 
 ## Architecture
 
-AshJido is a thin bridge library (~400 LOC) that generates `Jido.Action` modules from Ash resources at compile time.
+AshJido v3 compiles selected Ash APIs into native Jido v3 Actions. Prefer domain code interfaces (`expose :interface`). Use a resource action (`action :name`) only when no domain interface exists.
 
 ### Core Modules
 
@@ -20,31 +20,33 @@ AshJido is a thin bridge library (~400 LOC) that generates `Jido.Action` modules
 |--------|---------|
 | `AshJido` | Spark DSL extension entry point |
 | `AshJido.Resource.Dsl` | DSL section definition (`jido do ... end`) |
+| `AshJido.Domain.Transformers.CompileActions` | Compiles exposed domain code interfaces into Actions |
 | `AshJido.Resource.Transformers.GenerateJidoActions` | Compile-time transformer |
 | `AshJido.Generator` | Generates Jido.Action module AST (internal) |
-| `AshJido.Mapper` | Converts Ash structs to maps (internal) |
-| `AshJido.TypeMapper` | Maps Ash types to NimbleOptions (internal) |
+| `AshJido.TypeMapper` | Converts Ash types to Zoi schemas (internal) |
+| `AshJido.Serializer` | Converts Ash records to maps of loaded, public, non-sensitive fields |
+| `AshJido.Info` | Lists generated Action modules and descriptors |
+| `AshJido.Agent` | Exposes selected Jido Agent operations as Ash resource actions |
+| `AshJido.Resource.Transformers.CompilePublications` | Compiles Signal publication rules for `AshJido.Notifier` |
+| `AshJido.Persistence.Transformers.DefineStore` | Defines the Ash store for `AshJido.Persistence.Adapter` |
 | `AshJido.Error` | Converts Ash errors to Jido errors (public) |
 
 ### Key Behaviors
 
-- Domain is **required** in context - raises `ArgumentError` if missing
+- The Ash domain is fixed at compile time. Do not pass `domain` in context. Put runtime options such as `actor` and `tenant` under `context.ash`.
 - Update/destroy actions require `id` parameter
 - Default naming: `create_user`, `list_users`, `update_user`, `delete_user`
-- `output_map?: true` (default) converts Ash structs to plain maps
+- Successful Actions return a stable envelope: `%{result: result, page: page_or_nil, metadata: metadata_or_nil}`.
 
 ### Dependencies
 
-- `{:ash, "~> 3.12"}` - Ash Framework
-- `{:jido, "~> 1.1"}` - Jido agent framework
-- `{:jido_action, "~> 1.3"}` - Jido action system
-- `{:splode, "~> 0.2"}` - Error handling
+See `deps/0` in [mix.exs](mix.exs) for runtime dependencies and version requirements.
 
 ## Code Style
 
 - Use `mix format` for formatting
 - Internal modules use `@moduledoc false`
-- Public API: `AshJido` extension + `AshJido.Error`
+- Public API: see modules with a public `@moduledoc` in `lib/`, including `AshJido`, `AshJido.Info`, `AshJido.Agent`, `AshJido.Type` and `AshJido.TypedStruct`.
 - Tests in `test/` using ExUnit
 
 ## Documentation
