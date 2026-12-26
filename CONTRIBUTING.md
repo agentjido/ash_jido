@@ -117,10 +117,37 @@ Before cutting a release:
    dependency baseline.
 4. Run the GitHub release workflow with `dry_run` first and inspect the
    generated `CHANGELOG.md` output.
-5. Publish through the release workflow when the dry run is clean.
+5. For V3, complete the dependency checks below before publication.
+6. Publish through the release workflow when the dry run is clean.
 
 Do not edit `CHANGELOG.md` directly in normal PRs; release automation generates
 it from conventional commits.
+
+### V3 Hex release check
+
+1. Confirm that a Jido Hex release includes the pre-commit API and
+   `Jido.Joi.Adapter`. Replace the Git pin and override in `mix.exs` with
+   a Hex requirement. Use the first release with both APIs as the lower
+   bound. Update the lock file and enable Hex package validation for V3 in CI.
+2. Run `mix test test/integration/hex_consumer_test.exs` before publication.
+   The normal test suite also runs this test.
+3. After Hex lists the AshJido release, run the command below. Replace both
+   arguments with exact versions without a leading `v`. Test the Jido lower
+   bound first. Record the first passing pair in the README.
+
+```sh
+scripts/check-hex-pair JIDO_VERSION ASH_JIDO_VERSION
+```
+
+The script creates a temporary Mix project with no lock file or overrides.
+It installs both Hex packages and the solver for Ash policies. It compiles
+the project and runs the same test as CI. The test grants write access,
+creates a note through a generated Action, and revokes access. The next
+call must return `:forbidden` and leave all notes unchanged.
+
+To run the check outside the checkout, copy `scripts/check-hex-pair` and
+`test/integration/hex_consumer_test.exs`. Keep their relative paths.
+The script removes the temporary project on exit.
 
 ## Questions?
 
