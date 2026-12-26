@@ -24,7 +24,15 @@ AshJido does not add a second Action, Flow, Agent, or Signal runtime.
 
 ## Installation
 
-Add AshJido to `mix.exs`:
+AshJido 3.0.0-beta.1 requires Zoi 0.18.7. Jido 3.0.0-beta.3 requires
+Zoi `~> 0.19.0`. Mix cannot install these two releases together.
+
+The `release/v3` branch uses a Git commit that includes the pre-commit API
+and `Jido.Joi.Adapter`. See the [Hex release check](CONTRIBUTING.md#v3-hex-release-check)
+for the release order and the test for a new application.
+
+For applications that use a compatible version of Jido with the published
+AshJido beta, add AshJido to `mix.exs`.
 
 ```elixir
 def deps do
@@ -39,10 +47,6 @@ Or use Igniter:
 ```bash
 mix igniter.install ash_jido
 ```
-
-The `release/v3` branch pins the consolidated `jido` package to a GitHub
-commit that includes the pre-commit API. Publishing this branch on Hex requires
-a Jido Hex release with that API.
 
 To expose live Jido Agents through Ash, see the [Agent resource guide](guides/agent-resource.md).
 
