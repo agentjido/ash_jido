@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 2 ]]; then
+  echo "Usage: $0 JIDO_VERSION ASH_JIDO_VERSION" >&2
+  exit 1
+fi
+
+export JIDO_VERSION="$1" ASH_JIDO_VERSION="$2" MIX_ENV=test
+unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_DEPS_PATH MIX_LOCKFILE
+project=$(mktemp -d)
+trap 'rm -rf "$project"' EXIT
+mkdir "$project/test"
+cp "$(dirname "$0")/../test/integration/hex_consumer_test.exs" "$project/test/"
+cd "$project"
+echo 'ExUnit.start()' > test/test_helper.exs
+cat > mix.exs <<'MIX'
+defmodule HexConsumer.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :hex_consumer,
+      version: "0.1.0",
+      consolidate_protocols: false,
+      deps: [
+        {:jido, exact!("JIDO_VERSION")},
+        {:ash_jido, exact!("ASH_JIDO_VERSION")},
+        {:picosat_elixir, "~> 0.2"}
+      ]
+    ]
+  end
+
+  defp exact!(name) do
+    version = System.fetch_env!(name)
+    Version.parse!(version)
+    "== " <> version
+  end
+end
+MIX
+
+mix deps.get
+mix compile
+mix test
