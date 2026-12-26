@@ -3,7 +3,7 @@
 # AshJido Plan for Jido v3
 
 Status: Implemented beta baseline  
-Working branch: `release/v3`  
+Working branch: `main`. Start v3 feature branches from `main` and merge them back into `main`. Send Jido 2 fixes to `v2.x`.\
 Baseline: AshJido `main` at `6f214d7`  
 Package version: `3.0.0-beta.1`  
 Dependency source: published Hex packages only
@@ -87,7 +87,7 @@ Every generated Action has a static Zoi input schema and output schema. Results 
 
 ### 5.6 Jido v3 only
 
-The `release/v3` branch targets Jido v3. It does not contain a compatibility layer for Jido 2.
+The `main` branch targets Jido v3. It does not contain a compatibility layer for Jido 2.
 
 ## 6. Proposed module layout
 
@@ -705,7 +705,9 @@ Provide a migration guide with old and new DSL examples before the first release
 
 ## 17. Delivery plan
 
-### Phase 0: Baseline and decisions
+### Phase 0: Baseline and decisions (completed)
+
+These steps record the original setup. [PR #169](https://github.com/agentjido/ash_jido/pull/169) merged `release/v3` into `main`.
 
 - Create `release/v3` from current `main`.
 - Add this plan.
@@ -853,12 +855,9 @@ Run at least these consumers in CI:
 
 ## 19. Branch strategy
 
-- `main` remains the maintenance branch for the current AshJido release line.
-- `release/v3` is the integration branch for Jido v3 work.
-- Feature branches start from `release/v3` and merge back into `release/v3`.
-- Use names such as `feat/v3-action-compiler` and `feat/v3-ash-persistence`.
-- Apply urgent compatible fixes to `main`, then forward-port them to `release/v3` when needed.
-- Do not merge the breaking branch into `main` until the release candidate is complete.
+- `main` is the version 3 line.
+- Start v3 feature branches from `main` and open pull requests to merge them into `main`.
+- Target `v2.x` for Jido 2 fixes.
 
 ## 20. Resolved implementation decisions
 

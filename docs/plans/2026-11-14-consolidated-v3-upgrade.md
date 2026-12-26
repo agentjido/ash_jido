@@ -1,6 +1,6 @@
 # AshJido consolidated Jido V3 upgrade plan
 
-Date: 2026-11-14. Assignment: U1, Ash. Status: checked source plan; implementation is not started.
+Date: 2026-11-14. Assignment: U1, Ash. Status: [Implemented](2026-11-14-consolidated-v3-results.md). [PR #169](https://github.com/agentjido/ash_jido/pull/169) merged `release/v3` into `main`. **New v3 work starts from `main`.** The instructions below record the original 2026-11-14 baseline and no longer apply to new work.
 
 ## Authority and boundary
 
