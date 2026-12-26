@@ -16,10 +16,6 @@ defmodule HexConsumer.Note do
     extensions: [AshJido],
     authorizers: [Ash.Policy.Authorizer]
 
-  ets do
-    private?(true)
-  end
-
   attributes do
     uuid_primary_key(:id)
     attribute(:title, :string, public?: true, allow_nil?: false)
