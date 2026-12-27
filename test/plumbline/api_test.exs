@@ -161,16 +161,17 @@ defmodule AshJido.PublicAPITest do
   end
 
   public_api AshJido.State do
-    @function decode_authoring_data: 2
-    @function derive_routes: 1
-    @function encode_authoring_data: 2
-    @function endpoint_kinds: 0
-    @function endpoints: 1
-    @function id: 0
-    @function verify_connection: 2
-    @function vsn: 0
     @macro ash: 1
+    @macro ash: 2
+    @spec decode_authoring_data(term(), Jido.Catalog.source()) :: {:error, term()} | {:ok, term()}
+    @spec derive_routes(map()) :: [map()]
+    @spec encode_authoring_data(map(), Jido.Catalog.source()) :: {:error, term()} | {:ok, term()}
+    @spec endpoint_kinds() :: [atom()]
+    @spec endpoints(map()) :: [map()]
+    @spec id() :: String.t()
     @spec update(map()) :: struct()
+    @spec verify_connection(map(), map()) :: :ok | {:error, term()}
+    @spec vsn() :: pos_integer()
   end
 
   public_api AshJido.State.Update do

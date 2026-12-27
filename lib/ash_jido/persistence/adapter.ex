@@ -12,6 +12,12 @@ defmodule AshJido.Persistence.Adapter do
   require Ash.Query
   require Logger
 
+  alias AshJido.State
+  alias AshPostgres.DataLayer.Info
+
+  # PostgreSQL is optional. Both resources must use it before we inspect their Repos.
+  @compile {:no_warn_undefined, Info}
+
   @read_action :ash_jido_persistence_read
   @create_action :ash_jido_persistence_create
   @update_action :ash_jido_persistence_update
@@ -47,6 +53,39 @@ defmodule AshJido.Persistence.Adapter do
   end
 
   def get(_key, _opts), do: {:error, {:rejected, :invalid_arguments}}
+
+  @impl true
+  def commit_with({State, {resource, update}}, checkpoint, opts) when is_function(update, 0) do
+    store = Keyword.fetch!(opts, :resource)
+
+    with AshPostgres.DataLayer <- Ash.Resource.Info.data_layer(store),
+         AshPostgres.DataLayer <- Ash.Resource.Info.data_layer(resource),
+         repo = Info.repo(store),
+         ^repo <- Info.repo(resource),
+         ^repo <- Info.repo(resource, :read),
+         ^repo <- Info.repo(store, :read),
+         nil <- get_in(opts, [:context, :data_layer, :repo]) do
+      repo.transact(fn ->
+        case update.() do
+          :ok -> with :ok <- checkpoint.(), do: {:ok, :committed}
+          {:error, :indeterminate} = error -> error
+          {:error, reason} -> {:error, {:rejected, reason}}
+        end
+      end)
+      |> case do
+        {:ok, :committed} -> :ok
+        {:error, :conflict} = error -> error
+        {:error, {:rejected, _}} = error -> error
+        _ -> {:error, :indeterminate}
+      end
+    else
+      _ -> {:error, {:rejected, :ash_state_requires_shared_postgres_repo}}
+    end
+  catch
+    _, _ -> {:error, :indeterminate}
+  end
+
+  def commit_with(_, _, _), do: {:error, {:rejected, :unsupported_plugin_change}}
 
   @impl true
   def put(key, value, opts)

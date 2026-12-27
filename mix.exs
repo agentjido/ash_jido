@@ -78,8 +78,9 @@ defmodule AshJido.MixProject do
     [
       # Runtime dependencies
       {:ash, "~> 3.31 and >= 3.37.2"},
-      # Pin Jido until a Hex release includes Jido.Joi.Adapter.
-      {:jido, github: "agentjido/jido", ref: "5dd9eb5ca4ed1e7af205cdf14c03aeb85fff811e", override: true},
+      {:ash_postgres, "~> 2.5", optional: true},
+      # Pin Jido until a Hex release includes checkpoint transactions.
+      {:jido, github: "agentjido/jido", ref: "44032cbffc292aedbaf2372963b5d683562e3742", override: true},
       {:zoi, "~> 0.19.0"},
 
       # Dev/Test dependencies

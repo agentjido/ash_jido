@@ -193,16 +193,20 @@ defmodule AshJido.AshStateTest do
     assert %{count: 42, lock_version: 4} = Ash.get!(Row, row.id)
   end
 
-  test "Jido persistence allows reads and rejects row writes", %{row: row, tmp_dir: path} do
+  test "the file store allows reads and rejects durable row writes", %{row: row, tmp_dir: path} do
     server = start_counter(row.id, {Jido.Persistence.File, path: Path.join(path, "jido")})
 
-    assert {:ok, %TurnResult{status: :failed, durability: :durable, error: :ash_state_requires_memory_turn}} =
+    assert {:ok, %TurnResult{status: :failed, durability: :durable, error: :checkpoint_transaction_not_supported}} =
              AgentServer.call(server, add_signal(2))
 
     assert {:ok, %TurnResult{status: :committed, durability: :durable, reply: %{data: %{count: 10}}}} =
              AgentServer.call(server, Counter.read_signal!())
 
     assert %{count: 10, lock_version: 1} = Ash.get!(Row, row.id)
+  end
+
+  test "a bound attribute requires a compatible FSM" do
+    assert {:error, :invalid_ash_fsm_binding} = State.verify(%{resource: Row, fsm: :count}, Counter.definition())
   end
 
   defp add_signal(by), do: Counter.add_signal!(%{by: by})

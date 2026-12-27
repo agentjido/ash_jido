@@ -3,5 +3,6 @@ defmodule AshJidoConsumer.Infrastructure do
 
   resources do
     resource(AshJidoConsumer.Infrastructure.JidoStore)
+    resource(AshJidoConsumer.Infrastructure.Counter)
   end
 end

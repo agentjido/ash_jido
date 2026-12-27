@@ -109,5 +109,47 @@ admission. Read it in an Action through
 `context.plugin_inputs[AshJido.State].runtime.row` and return
 `AshJido.State.update(attrs)` as a Directive to propose a change. The resource's
 primary update action must always apply `optimistic_lock(:lock_version)`.
-A stale proposal fails the Turn. Disable Jido persistence for writes to this
-resource row.
+A stale proposal fails the Turn. In memory, the Plugin writes the row
+before Jido publishes the new state.
+
+For durable writes, use `AshJido.Persistence.Adapter`. Configure the row
+and the checkpoint resource to use the same AshPostgres Repo for reads
+and writes. The adapter runs the authorized update and the conditional
+checkpoint write in one transaction. A stale row or checkpoint rolls back
+both writes. Stores without transaction support can still serve reads.
+Keep network calls and other external effects outside the transaction.
+
+When an actor is required, build the caller context with
+`AshJido.ActorScope.caller_context/2`. A waiting Turn stores the lock
+version. On recovery, Jido repeats the authorized read and checks the
+version before execution. Keep credentials out of Signals, caller context,
+Action results and Directives.
+
+## Bind an FSM to an attribute
+
+Use the two-argument declaration in an Agent with a state machine.
+
+```elixir
+use Jido.Agent, name: "job", plugins: [Jido.Plugin.FSM]
+import AshJido.State, only: [ash: 2]
+
+state do
+  ash MyApp.Job, fsm: :state
+end
+```
+
+Create the row with the same initial state as the FSM. The attribute
+must be a required atom with a `:one_of` constraint that includes all
+machine states. The primary update action must accept this attribute.
+Use a resource policy to restrict updates. The Plugin sets
+`:ash_jido_state` to `true` in the action context. Keep actor checks in
+place because trusted callers can set context too.
+
+The Plugin rejects a mismatch at admission. The FSM selects each
+transition. The Plugin copies its final state to the attribute, together
+with any fields proposed by one `update/1` Directive. The Directive cannot
+set the bound attribute, primary key or lock version. Query the attribute
+with normal Ash filters.
+
+See the [database tests](../ash_jido_consumer/test/integration/durable_state_test.exs)
+for a complete Agent, a waiting Turn and a failed checkpoint.
