@@ -89,7 +89,8 @@ defmodule AshJidoConsumer.V3IntegrationTest do
                context
              )
 
-    assert_receive {:signal, %Jido.Signal{type: "ash_jido_consumer.content.post.created"} = signal}
+    assert_receive {:signal,
+                    %Jido.Signal{type: "ash_jido_consumer.content.post.created"} = signal}
 
     assert signal.data.id == post.id
     assert signal.data.title == "Loaded Post"
