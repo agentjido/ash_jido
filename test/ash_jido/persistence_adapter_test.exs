@@ -388,7 +388,7 @@ defmodule AshJido.PersistenceAdapterTest do
       {result, log} = with_log(fn -> Adapter.get(key, faulty(:read_raise)) end)
       assert result == {:error, {:adapter_failure, :storage_operation_failed}}
       assert log =~ "AshJido persistence get failed unexpectedly"
-      assert log =~ "injected read failure"
+      refute log =~ "injected read failure"
 
       assert {:error, {:adapter_failure, :storage_operation_failed}} = Adapter.get(key, faulty(:read_throw))
     end
@@ -423,8 +423,10 @@ defmodule AshJido.PersistenceAdapterTest do
     end
 
     test "compare-and-swap reports raised and thrown failures as indeterminate", %{key: key} do
-      assert {:error, {:indeterminate, :storage_operation_failed}} =
-               Adapter.compare_and_swap(key, :not_found, "v", faulty(:raise))
+      {result, log} = with_log(fn -> Adapter.compare_and_swap(key, :not_found, "v", faulty(:raise)) end)
+      assert result == {:error, {:indeterminate, :storage_operation_failed}}
+      assert log =~ "AshJido persistence compare_and_swap failed unexpectedly"
+      refute log =~ "injected change failure"
 
       assert {:error, {:indeterminate, :storage_operation_failed}} =
                Adapter.compare_and_swap(key, :not_found, "v", faulty(:throw))

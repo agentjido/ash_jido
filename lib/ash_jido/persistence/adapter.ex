@@ -46,10 +46,8 @@ defmodule AshJido.Persistence.Adapter do
       {:error, reason} when is_binary(reason) -> {:error, {:rejected, reason}}
       {:error, error} -> normalize_read_error(error)
     end
-  rescue
-    error -> {:error, {:adapter_failure, unexpected_failure(:get, :error, error, __STACKTRACE__)}}
   catch
-    kind, reason -> {:error, {:adapter_failure, unexpected_failure(:get, kind, reason, __STACKTRACE__)}}
+    kind, _reason -> {:error, {:adapter_failure, unexpected_failure(:get, kind)}}
   end
 
   def get(_key, _opts), do: {:error, {:rejected, :invalid_arguments}}
@@ -114,10 +112,8 @@ defmodule AshJido.Persistence.Adapter do
         persistence_event(:put, :indeterminate, resource)
         {:error, {:indeterminate, safe_reason(reason)}}
     end
-  rescue
-    error -> {:error, {:indeterminate, unexpected_failure(:put, :error, error, __STACKTRACE__)}}
   catch
-    kind, reason -> {:error, {:indeterminate, unexpected_failure(:put, kind, reason, __STACKTRACE__)}}
+    kind, _reason -> {:error, {:indeterminate, unexpected_failure(:put, kind)}}
   end
 
   def put(_key, _value, _opts), do: {:error, {:rejected, :invalid_arguments}}
@@ -131,10 +127,8 @@ defmodule AshJido.Persistence.Adapter do
     else
       {:error, reason} -> {:error, {:rejected, reason}}
     end
-  rescue
-    error -> {:error, {:indeterminate, unexpected_failure(:compare_and_swap, :error, error, __STACKTRACE__)}}
   catch
-    kind, reason -> {:error, {:indeterminate, unexpected_failure(:compare_and_swap, kind, reason, __STACKTRACE__)}}
+    kind, _reason -> {:error, {:indeterminate, unexpected_failure(:compare_and_swap, kind)}}
   end
 
   def compare_and_swap(_key, _expected, _value, _opts),
@@ -153,10 +147,8 @@ defmodule AshJido.Persistence.Adapter do
     else
       {:error, reason} -> {:error, {:rejected, reason}}
     end
-  rescue
-    error -> {:error, {:indeterminate, unexpected_failure(:delete, :error, error, __STACKTRACE__)}}
   catch
-    kind, reason -> {:error, {:indeterminate, unexpected_failure(:delete, kind, reason, __STACKTRACE__)}}
+    kind, _reason -> {:error, {:indeterminate, unexpected_failure(:delete, kind)}}
   end
 
   def delete(_key, _opts), do: {:error, {:rejected, :invalid_arguments}}
@@ -310,12 +302,10 @@ defmodule AshJido.Persistence.Adapter do
 
   defp safe_reason(_error), do: :storage_operation_failed
 
-  # Raised Ash errors carry breadcrumbs, module names and stack traces. Log them
-  # for operators and return the same redacted reason as other storage failures.
-  defp unexpected_failure(operation, kind, reason, stacktrace) do
-    Logger.error("AshJido persistence #{operation} failed unexpectedly: " <> Exception.format(kind, reason, stacktrace))
-
-    safe_reason(reason)
+  # A database exception can contain checkpoint bytes and write tokens.
+  defp unexpected_failure(operation, kind) do
+    Logger.error("AshJido persistence #{operation} failed unexpectedly", kind: kind)
+    :storage_operation_failed
   end
 
   defp write_token, do: :crypto.strong_rand_bytes(16)
