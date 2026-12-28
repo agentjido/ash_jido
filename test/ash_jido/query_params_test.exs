@@ -54,7 +54,7 @@ defmodule AshJido.QueryParamsTest do
   test "rejects filter and sort fields outside their allowlists" do
     assert {%{filter: true}, %{}} = QueryParams.split(%{filter: true}, @config)
 
-    assert_raise ArgumentError, ~r/filter field :secret is not allowed/, fn ->
+    assert_raise Ash.Error.Invalid, ~r/field :secret is not allowed/, fn ->
       QueryParams.split(%{filter: %{or: [%{active: true}, %{secret: true}]}}, @config)
     end
 

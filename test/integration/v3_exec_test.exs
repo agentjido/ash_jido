@@ -74,6 +74,15 @@ defmodule AshJido.V3ExecTest do
 
     assert is_list(users)
 
+    assert {:error, %{details: %{reason: :invalid_input, fields: %{filter: [message]}}}} =
+             Jido.Exec.run(
+               AshJido.Test.Domain.Jido.ListUsers,
+               %{filter: %{or: [%{active: true}, %{name: "List User"}]}},
+               %{}
+             )
+
+    assert message =~ ":name is not allowed"
+
     descriptor = RegisterUser.__ash_jido__()
 
     assert {:ok, %{result: selected}} =

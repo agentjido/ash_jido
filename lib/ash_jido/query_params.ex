@@ -152,9 +152,16 @@ defmodule AshJido.QueryParams do
 
         case invalid_filter_field(filter, allowed_names) do
           nil -> query_params
-          field -> raise ArgumentError, "AshJido: filter field #{inspect(field)} is not allowed"
+          field -> raise invalid_filter_error(field)
         end
     end
+  end
+
+  # An Ash invalid-input error, so callers get `:invalid_input` rather than `:internal`.
+  defp invalid_filter_error(field) do
+    Ash.Error.to_error_class(
+      Ash.Error.Query.InvalidArgument.exception(field: :filter, message: "field #{inspect(field)} is not allowed")
+    )
   end
 
   defp invalid_filter_field(filters, allowed_names) when is_list(filters) do
