@@ -84,7 +84,7 @@ defmodule AshJido.MixProject do
       {:zoi, "~> 0.19.0"},
 
       # Dev/Test dependencies
-      {:ash_sqlite, "~> 0.2.0", only: :test},
+      {:ash_sqlite, "~> 0.3.1", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:doctor, "~> 0.22", only: [:dev, :test], runtime: false},
@@ -94,7 +94,7 @@ defmodule AshJido.MixProject do
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:igniter, "~> 0.7", only: [:dev, :test]},
       {:picosat_elixir, "~> 0.2", only: [:dev, :test], runtime: false},
-      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
+      {:plumbline, "1.0.0-rc.2", only: plumbline_envs(), runtime: false},
       {:usage_rules, "~> 1.2", only: [:dev]}
     ]
   end
