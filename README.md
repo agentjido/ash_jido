@@ -647,13 +647,14 @@ Use Ash with Jido:
   each release's changes.
 - **Elixir and OTP:** AshJido requires Elixir `~> 1.18`. CI for this release
   line runs Elixir 1.18 to 1.20 on OTP 27 to 29.
-- **Fixes:** 3.0 work lands on `main` and ships in the next prerelease. The
-  1.x line is maintained on the
-  [`v2.x` branch](https://github.com/agentjido/ash_jido/tree/v2.x), which still
-  receives dependency and security updates. No end date has been announced.
-- **Security:** don't report a vulnerability in a public issue. AshJido has no
-  private reporting channel yet; ask a maintainer for a private contact on
-  [Discord](https://jido.run/discord).
+- **Fixes:** 3.0 work lands on `main` and ships in the next prerelease;
+  earlier prereleases are not patched. The 1.x line is maintained on the
+  [`v2.x` branch](https://github.com/agentjido/ash_jido/tree/v2.x), gets
+  security fixes in new patch releases, and stays supported for the
+  foreseeable future, with no planned end date.
+- **Security:** report vulnerabilities privately as described in the
+  [security policy](https://github.com/agentjido/ash_jido/blob/main/SECURITY.md),
+  never in a public issue.
 
 ## Community and contributing
 
