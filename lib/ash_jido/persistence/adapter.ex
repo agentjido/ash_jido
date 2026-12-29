@@ -14,6 +14,9 @@ defmodule AshJido.Persistence.Adapter do
 
   alias AshJido.State
 
+  # The host chooses the data layer. Either SQL dependency can be absent.
+  @compile {:no_warn_undefined, [AshPostgres.DataLayer.Info, AshSqlite.DataLayer.Info]}
+
   @read_action :ash_jido_persistence_read
   @create_action :ash_jido_persistence_create
   @update_action :ash_jido_persistence_update
@@ -85,7 +88,6 @@ defmodule AshJido.Persistence.Adapter do
 
   def commit_with(_, _, _), do: {:error, {:rejected, :unsupported_plugin_change}}
 
-  # The host supplies the SQL adapter. Do not load an unused optional dependency.
   defp repo_info(AshPostgres.DataLayer), do: {:ok, AshPostgres.DataLayer.Info}
   defp repo_info(AshSqlite.DataLayer), do: {:ok, AshSqlite.DataLayer.Info}
   defp repo_info(_), do: :error
