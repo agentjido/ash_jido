@@ -55,15 +55,20 @@ defmodule HexConsumerTest do
   test "the generated Action checks access again after revocation" do
     grants = start_supervised!({Agent, fn -> MapSet.new(["writer"]) end})
     context = %{ash: %{actor: %{id: "writer", grants: grants}}}
+    # The ETS table outlives a test, so compare against the notes stored before this run.
+    existing = notes()
 
     assert {:ok, %{result: %{id: id}}} = Jido.Exec.run(Note.Jido.Create, %{title: "First"}, context)
-    assert [%Note{id: ^id, title: "First"}] = before_revocation = Ash.read!(Note)
+    before_revocation = notes()
+    assert [%Note{id: ^id, title: "First"}] = Map.values(Map.drop(before_revocation, Map.keys(existing)))
 
     Agent.update(grants, &MapSet.delete(&1, "writer"))
 
     assert {:error, %Jido.Error.ExecutionError{details: %{reason: :forbidden}}} =
              Jido.Exec.run(Note.Jido.Create, %{title: "Second"}, context)
 
-    assert Ash.read!(Note) == before_revocation
+    assert notes() == before_revocation
   end
+
+  defp notes, do: Map.new(Ash.read!(Note), &{&1.id, &1})
 end
