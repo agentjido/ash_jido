@@ -1,13 +1,45 @@
 defmodule AshJido.AgentResourceTest do
   use ExUnit.Case, async: true
 
-  alias AshJido.AgentResourceTest.{Counter, Other, Resource}
+  alias AshJido.AgentResourceTest.{Counter, Other}
   alias AshJido.Test.Actor
   alias Jido.Agent.Address
 
   @instance __MODULE__.Instance
   @namespace "test/agent-resource"
   @moduletag :tmp_dir
+
+  # The AshJido.Agent extension compiles this resource, so it stays here where
+  # coverage sees that compilation. The Jido-only fixtures are in test/support.
+  defmodule Resource do
+    use Ash.Resource,
+      domain: AshJido.AgentResourceTest.Domain,
+      authorizers: [Ash.Policy.Authorizer],
+      extensions: [AshJido.Agent]
+
+    jido_agent do
+      agent(Counter)
+      instance(AshJido.AgentResourceTest.Instance)
+      expose_lifecycle([:start, :activate, :inspect, :status, :stop])
+      expose_routes([:set_count, :wait, :nested])
+      expose_state([:count])
+      route_arguments(wait: [])
+    end
+
+    policies do
+      policy always() do
+        authorize_if(actor_present())
+      end
+    end
+  end
+
+  defmodule Domain do
+    use Ash.Domain, validate_config_inclusion?: false
+
+    resources do
+      resource(Resource)
+    end
+  end
 
   setup %{tmp_dir: path} do
     persistence = {Jido.Persistence.File, path: path}

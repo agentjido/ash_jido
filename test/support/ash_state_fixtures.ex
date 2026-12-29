@@ -87,35 +87,3 @@ defmodule AshJido.AshStateTest.Add do
     {:ok, proposal, [State.update(proposal)]}
   end
 end
-
-defmodule AshJido.AshStateTest.Counter do
-  @moduledoc false
-  use Jido.Agent, name: "ash_state_counter"
-  import AshJido.State, only: [ash: 1]
-
-  alias AshJido.State
-
-  state do
-    ash(AshJido.AshStateTest.Row)
-  end
-
-  # Pause after the state plugin has read the row in the conflict test.
-  Jido.Agent.DSL.register_plugin!(AshJido.AshStateTest.AdmissionBarrier, __ENV__)
-
-  routes do
-    signal_source "/test/ash-state"
-
-    route "ash_state.add", AshJido.AshStateTest.Add, as: :add do
-      state(:unchanged)
-    end
-
-    route "ash_state.read", as: :read do
-      action _params, context: context do
-        {:ok, %{count: context.plugin_inputs[State].runtime.row.count}}
-      end
-
-      state(:unchanged)
-      reply("ash_state.current", from: output())
-    end
-  end
-end

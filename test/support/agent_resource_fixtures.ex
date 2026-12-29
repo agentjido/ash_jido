@@ -88,35 +88,3 @@ defmodule AshJido.AgentResourceTest.Other do
   @moduledoc false
   use Jido.Agent, name: "ash_agent_resource_other"
 end
-
-defmodule AshJido.AgentResourceTest.Resource do
-  @moduledoc false
-  use Ash.Resource,
-    domain: AshJido.AgentResourceTest.Domain,
-    authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshJido.Agent]
-
-  jido_agent do
-    agent(AshJido.AgentResourceTest.Counter)
-    instance(AshJido.AgentResourceTest.Instance)
-    expose_lifecycle([:start, :activate, :inspect, :status, :stop])
-    expose_routes([:set_count, :wait, :nested])
-    expose_state([:count])
-    route_arguments(wait: [])
-  end
-
-  policies do
-    policy always() do
-      authorize_if(actor_present())
-    end
-  end
-end
-
-defmodule AshJido.AgentResourceTest.Domain do
-  @moduledoc false
-  use Ash.Domain, validate_config_inclusion?: false
-
-  resources do
-    resource(AshJido.AgentResourceTest.Resource)
-  end
-end
