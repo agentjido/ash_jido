@@ -4,15 +4,6 @@ defmodule AshJido.InfoTest do
   alias AshJido.Info
   alias AshJido.Test.{ReactiveResource, User}
 
-  defmodule PlainResource do
-    @moduledoc false
-    use Ash.Resource, data_layer: :embedded
-
-    attributes do
-      attribute(:id, :string, primary_key?: true, allow_nil?: false)
-    end
-  end
-
   test "jido_signal_bus/1 returns the configured bus and the deprecated signal_bus/1 agrees" do
     assert {:ok, :ash_jido_test_bus} = Info.jido_signal_bus(ReactiveResource)
     assert :error = Info.jido_signal_bus(User)
@@ -27,7 +18,7 @@ defmodule AshJido.InfoTest do
   test "publications/1 distinguishes a resource without publications from a non-AshJido module" do
     assert {:ok, [_ | _]} = Info.publications(ReactiveResource)
     assert {:ok, []} = Info.publications(User)
-    assert :error = Info.publications(PlainResource)
+    assert :error = Info.publications(AshJido.Test.Actor)
     assert :error = Info.publications(AshJido.Test.Domain)
   end
 end

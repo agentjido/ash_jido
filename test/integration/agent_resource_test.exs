@@ -1,127 +1,13 @@
 defmodule AshJido.AgentResourceTest do
   use ExUnit.Case, async: true
 
+  alias AshJido.AgentResourceTest.{Counter, Other, Resource}
   alias AshJido.Test.Actor
   alias Jido.Agent.Address
-  alias Jido.Joi
 
   @instance __MODULE__.Instance
   @namespace "test/agent-resource"
   @moduletag :tmp_dir
-
-  defmodule Wait do
-    use Jido.Flow, name: "ash_agent_resource_wait"
-
-    flow do
-      await("finish", event: "finish")
-      output(result("finish"))
-    end
-  end
-
-  defmodule Counter do
-    use Jido.Agent, name: "ash_agent_resource_counter"
-
-    state do
-      schema Joi.object(%{count: Joi.default(Joi.integer(), 0), hidden: Joi.default(Joi.string(), "private")})
-    end
-
-    routes do
-      signal_source("/test/ash-agent-resource")
-
-      route "counter.set", as: :set_count do
-        action %{count: count},
-          context: context,
-          schema: Joi.object(%{count: Joi.integer()}),
-          output_schema: Joi.object(%{state: Joi.object(%{count: Joi.integer(), hidden: Joi.string()})}) do
-          {:ok, %{state: %{context.agent_state | count: count}}}
-        end
-
-        state(from: output(:state))
-      end
-
-      route "counter.wait", Wait, as: :wait do
-        state(:unchanged)
-      end
-
-      route "counter.private", as: :private_route do
-        action _params do
-          {:ok, %{}}
-        end
-
-        state(:unchanged)
-      end
-
-      route "counter.literal", as: :literal do
-        action _params, schema: Joi.object(%{value: Joi.literal("exact")}) do
-          {:ok, %{}}
-        end
-
-        state(:unchanged)
-      end
-
-      route "counter.nested", as: :nested do
-        action _params,
-          schema:
-            Joi.object(%{
-              items: Joi.list(Joi.object(%{name: Joi.string(), kind: Joi.enum([:open, :closed])}))
-            }) do
-          {:ok, %{}}
-        end
-
-        state(:unchanged)
-      end
-
-      route "other.*" do
-        action _params do
-          {:ok, %{}}
-        end
-
-        state(:unchanged)
-      end
-
-      route "other.overlap", as: :overlap do
-        action _params, schema: Joi.object(%{}) do
-          {:ok, %{}}
-        end
-
-        state(:unchanged)
-      end
-    end
-  end
-
-  defmodule Other do
-    use Jido.Agent, name: "ash_agent_resource_other"
-  end
-
-  defmodule Resource do
-    use Ash.Resource,
-      domain: AshJido.AgentResourceTest.Domain,
-      authorizers: [Ash.Policy.Authorizer],
-      extensions: [AshJido.Agent]
-
-    jido_agent do
-      agent(Counter)
-      instance(AshJido.AgentResourceTest.Instance)
-      expose_lifecycle([:start, :activate, :inspect, :status, :stop])
-      expose_routes([:set_count, :wait, :nested])
-      expose_state([:count])
-      route_arguments(wait: [])
-    end
-
-    policies do
-      policy always() do
-        authorize_if(actor_present())
-      end
-    end
-  end
-
-  defmodule Domain do
-    use Ash.Domain, validate_config_inclusion?: false
-
-    resources do
-      resource(Resource)
-    end
-  end
 
   setup %{tmp_dir: path} do
     persistence = {Jido.Persistence.File, path: path}
@@ -200,6 +86,21 @@ defmodule AshJido.AgentResourceTest do
     refute Enum.any?(entries, &(File.read!(&1) =~ actor.credential))
   end
 
+  defp run(action, address, actor, args \\ %{}, options \\ []) do
+    opts = Keyword.merge([actor: actor, authorize?: true], options)
+
+    Resource
+    |> Ash.ActionInput.for_action(action, Map.put(args, :address, address), opts)
+    |> Ash.run_action(opts)
+  end
+end
+
+defmodule AshJido.AgentResourceDslTest do
+  # Compile-time checks need no Jido instance, so they run apart from the runtime tests.
+  use ExUnit.Case, async: true
+
+  alias AshJido.AgentResourceTest.Counter
+
   test "rejects duplicate, reserved, wildcard, and unsupported routes during compilation" do
     assert_raise RuntimeError, ~r/duplicate Ash action names/, fn ->
       compile_resource("expose_routes [:set_count, :set_count]")
@@ -235,18 +136,10 @@ defmodule AshJido.AgentResourceTest do
 
       jido_agent do
         agent #{inspect(Counter)}
-        instance #{inspect(@instance)}
+        instance #{inspect(AshJido.AgentResourceTest.Instance)}
         #{config}
       end
     end
     """)
-  end
-
-  defp run(action, address, actor, args \\ %{}, options \\ []) do
-    opts = Keyword.merge([actor: actor, authorize?: true], options)
-
-    Resource
-    |> Ash.ActionInput.for_action(action, Map.put(args, :address, address), opts)
-    |> Ash.run_action(opts)
   end
 end

@@ -1,36 +1,7 @@
 defmodule AshJido.V3SignalTest do
   use ExUnit.Case, async: true
 
-  defmodule ImplicitNotifierResource do
-    @moduledoc false
-    use Ash.Resource,
-      domain: AshJido.V3SignalTest.ImplicitNotifierDomain,
-      data_layer: Ash.DataLayer.Ets,
-      extensions: [AshJido]
-
-    attributes do
-      uuid_primary_key(:id)
-      attribute(:name, :string, allow_nil?: false, public?: true)
-    end
-
-    actions do
-      defaults([:read, create: [:name]])
-    end
-
-    jido do
-      signal_bus(:ash_jido_test_bus)
-      publish(:create, "test.implicit.created", include: [:id, :name])
-    end
-  end
-
-  defmodule ImplicitNotifierDomain do
-    @moduledoc false
-    use Ash.Domain, validate_config_inclusion?: false
-
-    resources do
-      resource(AshJido.V3SignalTest.ImplicitNotifierResource)
-    end
-  end
+  alias AshJido.V3SignalTest.ImplicitNotifierResource
 
   setup do
     start_supervised!({Jido.Signal.Bus, name: :ash_jido_test_bus})

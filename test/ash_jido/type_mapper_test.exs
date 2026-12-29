@@ -1,15 +1,8 @@
 defmodule AshJido.TypeMapperTest do
   use ExUnit.Case, async: true
 
+  alias AshJido.Test.{Address, ShortName, Status}
   alias AshJido.TypeMapper
-
-  defmodule Status do
-    use Ash.Type.Enum, values: [:open, :closed]
-  end
-
-  defmodule ShortName do
-    use Ash.Type.NewType, subtype_of: :string, constraints: [min_length: 2, max_length: 8]
-  end
 
   test "maps scalar, enum, newtype, array, and typed map constraints" do
     assert {:ok, 3} = Zoi.parse(TypeMapper.to_zoi!(:integer), 3)
@@ -36,16 +29,6 @@ defmodule AshJido.TypeMapperTest do
 
     override = Zoi.string()
     assert {:ok, "value"} = TypeMapper.to_zoi!(__MODULE__, %{}, schema_override: override) |> Zoi.parse("value")
-  end
-
-  defmodule Address do
-    use Ash.Resource, data_layer: :embedded
-
-    attributes do
-      attribute(:street, :string, allow_nil?: false, public?: true)
-      attribute(:secret, :string, sensitive?: true, public?: true)
-      attribute(:internal, :string)
-    end
   end
 
   defp required(type, constraints \\ []) do

@@ -2,6 +2,7 @@ Code.require_file("test/support/joi_adapter_case.exs", Mix.Project.deps_paths()[
 
 defmodule AshJido.JoiAdapterTest do
   use ExUnit.Case, async: true
+  alias AshJido.Test.{PatternStruct, ShortName, Status, UnsupportedFieldStruct}
   alias Jido.Joi
 
   test "projects Ash fields into ordinary Joi objects" do
@@ -9,14 +10,6 @@ defmodule AshJido.JoiAdapterTest do
     assert {:ok, %{age: 2}} = Joi.parse(schema, %{age: 2})
     assert {:error, _} = Joi.parse(schema, %{age: 0})
     assert {:error, _} = Joi.parse(schema, %{})
-  end
-
-  defmodule Status do
-    use Ash.Type.Enum, values: [:open, :closed]
-  end
-
-  defmodule ShortName do
-    use Ash.Type.NewType, subtype_of: :string, constraints: [min_length: 2, max_length: 8]
   end
 
   test "the shared native Joi scalar contract holds" do
@@ -77,14 +70,6 @@ defmodule AshJido.JoiAdapterTest do
     assert {:error, _} = Joi.from(AshJido.Type, {:array, :integer}, items: [minn: 3])
   end
 
-  defmodule WithPattern do
-    use Ash.TypedStruct
-
-    typed_struct do
-      field(:name, :string, allow_nil?: false, constraints: [match: ~r/^a+$/i])
-    end
-  end
-
   test "patterns work as strings, regexes and array item constraints" do
     for pattern <- ["^a+$", ~r/^a+$/, {"^a+$", "i"}] do
       schema = Joi.from!(AshJido.Type, :string, match: pattern)
@@ -100,21 +85,13 @@ defmodule AshJido.JoiAdapterTest do
   end
 
   test "preserves flags from the pattern cached by Ash in a typed struct" do
-    schema = Joi.from!(AshJido.TypedStruct, WithPattern)
+    schema = Joi.from!(AshJido.TypedStruct, PatternStruct)
     assert {:ok, %{name: "AA"}} = Joi.parse(schema, %{name: "AA"})
     assert {:error, [%{path: [:name]}]} = Joi.parse(schema, %{name: "AB"})
   end
 
-  defmodule WithUnsupportedField do
-    use Ash.TypedStruct
-
-    typed_struct do
-      field(:email, :ci_string, allow_nil?: false)
-    end
-  end
-
   test "typed structs report unsupported fields and reject options" do
-    assert {:error, message} = Joi.from(AshJido.TypedStruct, WithUnsupportedField)
+    assert {:error, message} = Joi.from(AshJido.TypedStruct, UnsupportedFieldStruct)
     assert message =~ "does not support Ash type Ash.Type.CiString"
 
     assert {:error, "expected an Ash.TypedStruct module without options"} =

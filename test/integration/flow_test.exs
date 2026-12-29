@@ -1,45 +1,7 @@
 defmodule AshJido.V3FlowTest do
   use ExUnit.Case, async: true
 
-  defmodule CreateAndFetchFlow do
-    use Jido.Flow, name: "ash_jido_create_and_fetch"
-
-    flow do
-      step "create",
-        action: AshJido.Test.Domain.Jido.RegisterUser,
-        params: %{
-          name: input(:name),
-          email: input(:email)
-        }
-
-      step "fetch",
-        action: AshJido.Test.Domain.Jido.GetUser,
-        params: %{
-          id: result("create", [:result, :id])
-        }
-
-      output result("fetch")
-    end
-  end
-
-  defmodule ParallelCalculationsFlow do
-    use Jido.Flow, name: "ash_jido_parallel_calculations"
-
-    flow do
-      step "left",
-        action: AshJido.Test.Domain.Jido.DoubleValue,
-        params: %{value: input(:left)}
-
-      step "right",
-        action: AshJido.Test.Domain.Jido.DoubleValue,
-        params: %{value: input(:right)}
-
-      output %{
-        left: result("left", :result),
-        right: result("right", :result)
-      }
-    end
-  end
+  alias AshJido.V3FlowTest.{CreateAndFetchFlow, ParallelCalculationsFlow}
 
   test "generated Actions compose in a sequential Jido Flow" do
     email = "flow-#{System.unique_integer([:positive])}@example.com"
