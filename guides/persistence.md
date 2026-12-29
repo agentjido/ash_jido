@@ -113,8 +113,10 @@ A stale proposal fails the Turn. In memory, the Plugin writes the row
 before Jido publishes the new state.
 
 For durable writes, use `AshJido.Persistence.Adapter`. Configure the row
-and the checkpoint resource to use the same AshPostgres Repo for reads
-and writes. The adapter runs the authorized update and the conditional
+and the checkpoint resource to use the same AshPostgres or AshSqlite Repo
+for reads and writes. For SQLite, enable write transactions with
+`write_transactions?/0` on the Repo. A separate read Repo or a Repo override
+in the request context prevents the commit. The adapter runs the authorized update and the conditional
 checkpoint write in one transaction. A stale row or checkpoint rolls back
 both writes. Stores without transaction support can still serve reads.
 Keep network calls and other external effects outside the transaction.

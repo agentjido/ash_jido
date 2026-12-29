@@ -6,6 +6,9 @@ defmodule AshJido.AshStateTest.Repo do
 
   def min_sqlite_version, do: %Version{major: 3, minor: 38, patch: 0}
   def write_transactions?, do: true
+
+  def split_repo(_, :read), do: AshJido.AshStateTest.OtherRepo
+  def split_repo(_, _), do: __MODULE__
 end
 
 defmodule AshJido.AshStateTest.Row do
@@ -49,12 +52,42 @@ defmodule AshJido.AshStateTest.UnlockedRow do
   end
 end
 
+defmodule AshJido.AshStateTest.Checkpoint do
+  @moduledoc false
+  use Ash.Resource, domain: AshJido.AshStateTest.Domain, data_layer: AshSqlite.DataLayer, extensions: [AshJido]
+
+  sqlite do
+    table "checkpoints"
+    repo(AshJido.AshStateTest.Repo)
+  end
+
+  jido do
+    persistence_store()
+  end
+end
+
+defmodule AshJido.AshStateTest.SplitRead do
+  @moduledoc false
+  use Ash.Resource, domain: AshJido.AshStateTest.Domain, data_layer: AshSqlite.DataLayer
+
+  sqlite do
+    table "split_reads"
+    repo(&AshJido.AshStateTest.Repo.split_repo/2)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+  end
+end
+
 defmodule AshJido.AshStateTest.Domain do
   @moduledoc false
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
+    resource(AshJido.AshStateTest.Checkpoint)
     resource(AshJido.AshStateTest.Row)
+    resource(AshJido.AshStateTest.SplitRead)
   end
 end
 
