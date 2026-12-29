@@ -1,5 +1,5 @@
 defmodule AshJido.V3ExecTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias AshJido.Test.Domain.Jido.{DoubleValue, GetUser, RegisterUser}
   alias AshJido.Test.User.Jido.{Deactivate, Destroy, UpdateAge}

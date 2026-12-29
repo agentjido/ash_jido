@@ -1,5 +1,5 @@
 defmodule AshJido.NotifierTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
@@ -11,6 +11,8 @@ defmodule AshJido.NotifierTest do
   def no_bus, do: nil
   def invalid_bus, do: raise("invalid bus")
 
+  # Only NoBusResource falls back to the :signal_bus application env, and only
+  # this module uses it, so changing the env here cannot affect other modules.
   setup do
     previous = Application.get_env(:ash_jido, :signal_bus)
 

@@ -1,31 +1,13 @@
 defmodule AshJido.AgentResourceTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
+  alias AshJido.Test.Actor
   alias Jido.Agent.Address
   alias Jido.Joi
 
   @instance __MODULE__.Instance
   @namespace "test/agent-resource"
   @moduletag :tmp_dir
-
-  defmodule Actor do
-    use Ash.Resource, data_layer: :embedded
-
-    attributes do
-      attribute(:id, :string, primary_key?: true, allow_nil?: false)
-      attribute(:credential, :string, sensitive?: true)
-    end
-  end
-
-  defmodule Resolver do
-    @behaviour AshJido.ActorScope
-
-    @impl true
-    def reference(%Actor{id: id}, _context), do: {:ok, %{type: "user", id: id}}
-
-    @impl true
-    def resolve_actor(%{type: "user", id: id}, _context), do: {:ok, %Actor{id: id}}
-  end
 
   defmodule Wait do
     use Jido.Flow, name: "ash_agent_resource_wait"
@@ -142,16 +124,6 @@ defmodule AshJido.AgentResourceTest do
   end
 
   setup %{tmp_dir: path} do
-    previous = Application.fetch_env(:ash_jido, :actor_resolver)
-    Application.put_env(:ash_jido, :actor_resolver, Resolver)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, value} -> Application.put_env(:ash_jido, :actor_resolver, value)
-        :error -> Application.delete_env(:ash_jido, :actor_resolver)
-      end
-    end)
-
     persistence = {Jido.Persistence.File, path: path}
     start_supervised!({Jido, name: @instance, namespace: @namespace, persistence: persistence})
     {:ok, address} = Jido.agent_address(@instance, "counter", partition: "east")

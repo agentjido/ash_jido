@@ -49,7 +49,7 @@ defmodule HexConsumer.Domain do
 end
 
 defmodule HexConsumerTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
   alias HexConsumer.Note
 
   test "the generated Action checks access again after revocation" do

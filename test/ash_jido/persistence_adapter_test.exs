@@ -1,5 +1,5 @@
 defmodule AshJido.PersistenceAdapterTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
@@ -456,8 +456,11 @@ defmodule AshJido.PersistenceAdapterTest do
     end
   end
 
-  def forward_event(_event, measurements, metadata, test_pid),
+  # Async modules emit the same event, so forward only this test's events.
+  def forward_event(_event, measurements, metadata, test_pid) when test_pid == self(),
     do: send(test_pid, {:persistence_event, measurements, metadata})
+
+  def forward_event(_event, _measurements, _metadata, _test_pid), do: :ok
 
   defp faulty(fault), do: [resource: FaultyStore, context: %{fault: fault}]
 end

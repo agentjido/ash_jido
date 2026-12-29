@@ -1,5 +1,5 @@
 defmodule AshJido.V3FlowTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   defmodule CreateAndFetchFlow do
     use Jido.Flow, name: "ash_jido_create_and_fetch"

@@ -18,7 +18,7 @@ unless Version.match?(System.version(), "~> 1.20") do
 end
 
 defmodule AshJido.BehaviorTest do
-  use Plumbline.BehaviorCase, async: false
+  use Plumbline.BehaviorCase, async: true
 
   alias AshJido.Test.Domain.Jido.GetUser
   alias AshJido.Test.ProtectedResource

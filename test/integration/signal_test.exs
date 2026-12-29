@@ -1,5 +1,5 @@
 defmodule AshJido.V3SignalTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   defmodule ImplicitNotifierResource do
     @moduledoc false
@@ -55,7 +55,7 @@ defmodule AshJido.V3SignalTest do
     assert signal.data.name == "Signal"
     refute Map.has_key?(signal.data, :secret)
     assert get_in(signal.data, [:ash_jido, :actor_id]) == "actor-1"
-    refute_receive {:signal, _signal}, 100
+    assert_no_other_signals()
   end
 
   test "publications emit without listing AshJido.Notifier, and the notifier is attached once" do
@@ -67,7 +67,7 @@ defmodule AshJido.V3SignalTest do
     |> Ash.create!()
 
     assert_receive {:signal, %Jido.Signal{type: "test.implicit.created", data: %{name: "Implicit"}}}, 1_000
-    refute_receive {:signal, _signal}, 100
+    assert_no_other_signals()
   end
 
   test "changes-only publications remove private fields" do
@@ -84,5 +84,14 @@ defmodule AshJido.V3SignalTest do
 
     assert_receive {:signal, %Jido.Signal{type: "test.resource.internal_updated", data: %{}}},
                    1_000
+  end
+
+  # The bus sends each published signal before it replies, so a marker published
+  # now arrives after every signal the action produced.
+  defp assert_no_other_signals do
+    {:ok, marker} = Jido.Signal.new("test.marker", %{}, source: "/test")
+    assert {:ok, _recorded} = Jido.Signal.Bus.publish(:ash_jido_test_bus, [marker])
+    assert_receive {:signal, %Jido.Signal{} = next}, 1_000
+    assert next.type == "test.marker"
   end
 end
