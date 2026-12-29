@@ -1,7 +1,8 @@
 defmodule AshJido.AshStateTest do
   use ExUnit.Case, async: true
 
-  alias AshJido.AshStateTest.{Add, AdmissionBarrier, Repo, Row}
+  alias AshJido.AshStateTest.{Add, AdmissionBarrier, Checkpoint, Repo, Row, SplitRead, UnlockedRow}
+  alias AshJido.Persistence.Adapter
   alias AshJido.State
   alias Jido.AgentServer
   alias Jido.AgentServer.TurnResult
@@ -49,7 +50,54 @@ defmodule AshJido.AshStateTest do
     )
     """)
 
+    Ecto.Adapters.SQL.query!(Repo, """
+    CREATE TABLE checkpoints (
+      key BLOB PRIMARY KEY NOT NULL,
+      value BLOB NOT NULL,
+      write_token BLOB NOT NULL
+    )
+    """)
+
     %{row: Ash.create!(Row, %{count: 10})}
+  end
+
+  test "a durable SQLite turn commits the row and checkpoint together", %{row: row} do
+    server = start_counter(row.id, {Adapter, resource: Checkpoint})
+
+    assert {:ok, %TurnResult{status: :committed, durability: :durable}} = AgentServer.call(server, add_signal(2))
+    assert %{count: 12, lock_version: 2} = Ash.get!(Row, row.id)
+    assert [[n]] = Repo.query!("SELECT count(*) FROM checkpoints").rows
+    assert n > 0
+  end
+
+  test "a SQLite checkpoint conflict rolls back the authorized row update", %{row: row} do
+    opts = [resource: Checkpoint]
+    assert :ok = Adapter.put("job", "original", opts)
+
+    update = fn ->
+      Ash.update!(row, %{count: 50})
+      :ok
+    end
+
+    checkpoint = fn ->
+      assert Ash.get!(Row, row.id).count == 50
+      Adapter.compare_and_swap("job", "stale", "replacement", opts)
+    end
+
+    assert {:error, :conflict} = Adapter.commit_with({State, {Row, update}}, checkpoint, opts)
+    assert %{count: 10, lock_version: 1} = Ash.get!(Row, row.id)
+    assert {:ok, "original", _} = Adapter.get("job", opts)
+  end
+
+  test "a mismatched data layer, split reads and Repo overrides fail before either callback" do
+    callback = fn -> send(self(), :called) end
+
+    for {row, opts} <- [{UnlockedRow, []}, {SplitRead, []}, {Row, [context: %{data_layer: %{repo: Repo}}]}] do
+      assert {:error, {:rejected, :ash_state_requires_shared_sqlite_repo}} =
+               Adapter.commit_with({State, {row, callback}}, callback, [resource: Checkpoint] ++ opts)
+
+      refute_received :called
+    end
   end
 
   test "a stale proposal fails and the next Turn reads the newer row", %{row: row} do

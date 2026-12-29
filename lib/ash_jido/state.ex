@@ -10,7 +10,8 @@ defmodule AshJido.State do
 
   Read the row from `context.plugin_inputs[AshJido.State].runtime.row`.
   Return an `update/1` Directive to propose a write. For durable writes use
-  `AshJido.Persistence.Adapter` with both resources on one AshPostgres Repo.
+  `AshJido.Persistence.Adapter` with both resources on one AshPostgres or
+  AshSqlite Repo. The SQLite Repo must enable write transactions.
   Reads and updates use Ash authorization.
 
   Import `ash/2` and declare `ash Orb, fsm: :state` to bind the final
