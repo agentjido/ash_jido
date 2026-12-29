@@ -1,7 +1,7 @@
 defmodule AshJido.AshStateTest do
   use ExUnit.Case, async: true
 
-  alias AshJido.AshStateTest.{AdmissionBarrier, Add, Repo, Row}
+  alias AshJido.AshStateTest.{Add, AdmissionBarrier, Repo, Row}
   alias AshJido.State
   alias Jido.AgentServer
   alias Jido.AgentServer.TurnResult
