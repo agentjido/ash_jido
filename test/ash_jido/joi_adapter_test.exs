@@ -90,6 +90,13 @@ defmodule AshJido.JoiAdapterTest do
     assert {:error, [%{path: [:name]}]} = Joi.parse(schema, %{name: "AB"})
   end
 
+  test "a static pattern keeps its flags and exports its source" do
+    schema = Joi.from!(AshJido.Type, :string, match: ~r/^abc$/i)
+    assert {:ok, "ABC"} = Joi.parse(schema, "ABC")
+    assert {:error, [%{code: :invalid_format}]} = Joi.parse(schema, "XYZ")
+    assert %{pattern: "^abc$"} = Joi.to_json_schema(schema)
+  end
+
   test "typed structs report unsupported fields and reject options" do
     assert {:error, message} = Joi.from(AshJido.TypedStruct, UnsupportedFieldStruct)
     assert message =~ "does not support Ash type Ash.Type.CiString"

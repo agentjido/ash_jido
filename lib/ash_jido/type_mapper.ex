@@ -198,18 +198,55 @@ defmodule AshJido.TypeMapper do
     |> maybe_apply(:match, constraints, &pattern/2)
   end
 
-  defp pattern(schema, %Regex{} = regex), do: Zoi.regex(schema, regex)
+  # Zoi 0.20 stores the regex in the schema. On OTP 28+ a compiled pattern
+  # contains a runtime reference, which cannot be part of a static Joi schema.
+  defp pattern(schema, %Regex{} = regex) do
+    cond do
+      String.to_integer(System.otp_release()) < 28 ->
+        Zoi.regex(schema, regex)
+
+      function_exported?(:re, :import, 1) and Version.match?(System.version(), ">= 1.19.3") ->
+        opts = [:export | List.delete(Regex.opts(regex), :export)]
+        Zoi.regex(schema, Regex.compile!(Regex.source(regex), opts))
+
+      true ->
+        embed_pattern(schema, regex)
+    end
+  end
 
   # Ash stores validated patterns in this form, including inside typed structs.
   defp pattern(schema, {Spark.Regex, :cache, [source, flags]})
        when is_binary(source) and (is_binary(flags) or is_list(flags)) do
     case Regex.compile(source, flags) do
-      {:ok, regex} -> Zoi.regex(schema, regex)
+      {:ok, regex} -> pattern(schema, regex)
       {:error, _} -> raise ArgumentError, "invalid Ash :match pattern"
     end
   end
 
   defp pattern(_, _), do: raise(ArgumentError, "unsupported Ash :match pattern")
+
+  if Version.match?(System.version(), ">= 1.19.0") do
+    # Early Elixir 1.19 accepts a pattern string but cannot import an exported
+    # regex. Some flags, such as Unicode mode, require a cached regex.
+    defp embed_pattern(schema, regex) do
+      Zoi.regex(schema, %{regex | re_pattern: Regex.to_embed(regex)})
+    rescue
+      ArgumentError ->
+        Zoi.refine(schema, {__MODULE__, :validate_pattern, [Regex.source(regex), Regex.opts(regex)]})
+    end
+  else
+    # Elixir 1.18 matches from source when the regex has no engine version.
+    defp embed_pattern(schema, regex) do
+      Zoi.regex(schema, %Regex{source: Regex.source(regex), opts: Regex.opts(regex)})
+    end
+  end
+
+  @doc false
+  @spec validate_pattern(String.t(), String.t(), list(), keyword()) :: :ok | {:error, Zoi.Error.t()}
+  def validate_pattern(value, source, flags, opts) do
+    regex = Spark.Regex.cache(source, flags)
+    if Regex.match?(regex, value), do: :ok, else: {:error, Zoi.Error.invalid_format(regex, opts)}
+  end
 
   defp maybe_apply(schema, key, constraints, function) do
     case Keyword.fetch(constraints, key) do

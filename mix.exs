@@ -81,7 +81,7 @@ defmodule AshJido.MixProject do
       {:ash_postgres, "~> 2.5", optional: true},
       # Pin Jido until a Hex release includes checkpoint transactions.
       {:jido, github: "agentjido/jido", ref: "9cd3afd019349c3d979d239ad00a93e124e324af", override: true},
-      {:zoi, "~> 0.19.0"},
+      {:zoi, "0.20.1", override: true},
 
       # Dev/Test dependencies
       {:ash_sqlite, "~> 0.3.1", only: :test},
