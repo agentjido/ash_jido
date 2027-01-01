@@ -1,23 +1,111 @@
 name: CI
+
 on:
   pull_request:
   merge_group:
   push:
     branches: ['**']
+  schedule:
+    - cron: "7 8 * * *"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_sha:
+        required: true
+        type: string
+    outputs:
+      tested_sha:
+        value: ${{ jobs.summary.outputs.tested_sha }}
 
 permissions: {}
 env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name != 'pull_request' && github.run_id || 0 }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ROUTINE: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) }}
+    outputs:
+      mode: ${{ steps.matrix.outputs.mode }}
+      checks: ${{ steps.matrix.outputs.checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.ROUTINE == 'true'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Inspect the complete push or pull request without loading the project
+        id: select
+        if: env.ROUTINE == 'true'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if echo '2d7ab954d4ac66f8840789224303b92546cbb49e8c1cb40bcdc5b8208bffe549  .github/ci/plan.py' | sha256sum --check --status; then
+            python3 -IS .github/ci/plan.py
+          fi
+      - name: Set the job list
+        id: matrix
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          MODE: ${{ steps.select.outputs.mode || 'full' }}
+          SELECTED: ${{ steps.select.outputs.command }}
+          NOTE: ${{ steps.select.outputs.note }}
+          FULL: |-
+            [
+              {"role": "test-29-120", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
+              {"role": "test-27-118", "otp": "27.3.4.21", "elixir": "1.18.6-otp-27", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
+              {"role": "test-28-119", "otp": "28.5.0.11", "elixir": "1.19.7-otp-28", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
+              {"role": "test-28-118", "otp": "28.5.0.11", "elixir": "1.18.6-otp-27", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
+              {"role": "dialyzer", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "dev", "command": "mkdir -p priv/plts\nmix dialyzer"},
+              {"role": "quality", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "dev", "command": "if [[ \"$GITHUB_EVENT_NAME\" == pull_request ]]; then\n  git fetch --no-tags --depth=2 origin \"$GITHUB_SHA\"\n  git diff --exit-code HEAD^1 HEAD -- CHANGELOG.md\nfi\nmix format --check-formatted\nmix deps.unlock --check-unused\nmix hex.audit\nmix credo --min-priority higher\nmix docs -f html -f markdown"},
+              {"role": "contracts", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "dev", "command": "mkdir -p priv/plts\nmix compile --warnings-as-errors\nmix plumbline"}
+            ]
+        run: |
+          set -euo pipefail
+          [[ -z "$RELEASE_SHA" || ( "$RELEASE_SHA" == "$GITHUB_SHA" && "$MODE" == full ) ]] || exit 1
+          case "$MODE" in
+            selected)
+              checks=$(jq -cen --argjson cmd "$SELECTED" '[{"otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "test"} + {role:"selected", command:$cmd}]') ;;
+            docs)
+              checks=$(jq -ce '[.[] | select(.role=="quality")]' <<<"$FULL") ;;
+            full)
+              checks=$(jq -ce . <<<"$FULL")
+              NOTE='"Run the full suite for a broad or uncertain change, scheduled check, merge queue, manual run or release."' ;;
+            *) exit 1 ;;
+          esac
+          jq -e 'length>0 and all(.[]; .command|length>0)' <<<"$checks" >/dev/null
+          printf 'mode=%s\nchecks=%s\n' "$MODE" "$checks" >> "$GITHUB_OUTPUT"
+          {
+            printf '### %s at `%s`\n\n' "$MODE" "$GITHUB_SHA"
+            jq -r . <<<"$NOTE"
+            printf '\nJobs\n'
+            jq -r '.[] | "- " + .role' <<<"$checks"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Approve selected
+        if: steps.matrix.outputs.mode == 'selected'
+        run: test -n "$GITHUB_SHA"
+      - name: Approve docs
+        if: steps.matrix.outputs.mode == 'docs'
+        run: test -n "$GITHUB_SHA"
+      - name: Approve full
+        if: steps.matrix.outputs.mode == 'full'
+        run: test -n "$GITHUB_SHA"
+
   wake:
     name: Wake
+    # Wait for a verified Plan in parallel. Both jobs gate each route.
     permissions:
       statuses: read
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -31,47 +119,38 @@ jobs:
           route=hosted
           key="$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT ready $GITHUB_SHA"
           target="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
-          for _ in {1..16}; do
+          for i in {1..42}; do
             state=$(timeout 5s gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses?per_page=100" |
               jq -r --arg key "$key" --arg target "$target" '
                 [.[] | select(.creator.id == 84222 and .context == "kiln/ash_jido/ready" and
                   .description == $key and .target_url == $target)][0].state // "wait"') || state='wait'
             if [[ "$state" == success ]]; then route=kiln; break; fi
-            sleep 2
+            if (( i < 22 )); then sleep 0.4; else sleep 2; fi
           done
           echo "route=$route" >> "$GITHUB_OUTPUT"
   kiln:
     name: Kiln
-    needs: wake
+    needs: [plan, wake]
     if: needs.wake.outputs.route == 'kiln' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
     uses: agentjido/github-actions/.github/workflows/kiln-matrix.yml@b8093fffbb9523fd6d6c9a31a5026edf8c58daea
     with:
-      checks: &checks |-
-        [
-        {"role": "test-29-120", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
-        {"role": "test-27-118", "otp": "27.3.4.21", "elixir": "1.18.6-otp-27", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
-        {"role": "test-28-119", "otp": "28.5.0.11", "elixir": "1.19.7-otp-28", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
-        {"role": "test-28-118", "otp": "28.5.0.11", "elixir": "1.18.6-otp-27", "env": "test", "command": "mix compile --warnings-as-errors\nmix test"},
-        {"role": "dialyzer", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "dev", "command": "mkdir -p priv/plts\nmix dialyzer"},
-        {"role": "quality", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "dev", "command": "if [[ \"$GITHUB_EVENT_NAME\" == pull_request ]]; then\n  git fetch --no-tags --depth=2 origin \"$GITHUB_SHA\"\n  git diff --exit-code HEAD^1 HEAD -- CHANGELOG.md\nfi\nmix format --check-formatted\nmix deps.unlock --check-unused\nmix hex.audit\nmix credo --min-priority higher\nmix docs -f html -f markdown"},
-        {"role": "contracts", "otp": "29.2.1", "elixir": "1.20.5-otp-29", "env": "dev", "command": "mkdir -p priv/plts\nmix compile --warnings-as-errors\nmix plumbline"}
-        ]
+      checks: ${{ needs.plan.outputs.checks }}
 
   sandbox:
     name: Sandbox
-    needs: wake
+    needs: [plan, wake]
     if: needs.wake.outputs.route == 'kiln' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
     permissions:
       contents: read
     uses: agentjido/github-actions/.github/workflows/kiln-matrix-sandbox.yml@b8093fffbb9523fd6d6c9a31a5026edf8c58daea
     with:
-      checks: *checks
+      checks: ${{ needs.plan.outputs.checks }}
 
   ci:
     name: CI
-    needs: wake
+    needs: [plan, wake]
     if: "!cancelled() && needs.wake.outputs.route != 'kiln'"
     permissions:
       contents: read
@@ -80,21 +159,31 @@ jobs:
 
   summary:
     name: Summary
+    outputs:
+      tested_sha: ${{ steps.revision.outputs.sha }}
     permissions:
       statuses: read
     if: always()
-    needs: [wake, kiln, sandbox, ci]
+    needs: [plan, wake, kiln, sandbox, ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - name: Require one successful route and verified cleanup
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          WAKE: ${{ needs.wake.result }}
           ROUTE: ${{ needs.wake.outputs.route }}
           MANAGED: ${{ needs.kiln.result }}
           SANDBOX: ${{ needs.sandbox.result }}
           HOSTED: ${{ needs.ci.result }}
         run: |
+          set -euo pipefail
+          [[ "$PLAN" == success ]] || exit 1
+          if [[ "$ROUTE" == kiln ]]; then
+            [[ "$WAKE" == success && "$MODE" =~ ^(selected|docs|full)$ ]] || exit 1
+          fi
           if [[ "$ROUTE" != kiln ]]; then
             [[ "$HOSTED" == success && "$MANAGED" == skipped && "$SANDBOX" == skipped ]] || exit 1
             echo 'Hosted CI passed' >> "$GITHUB_STEP_SUMMARY"
@@ -112,6 +201,10 @@ jobs:
               success) [[ "$MANAGED/$SANDBOX" == success/skipped || "$MANAGED/$SANDBOX" == skipped/success ]] || exit 1; echo 'All Kiln jobs passed and all runners and forks were removed.' >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
               failure) exit 1 ;;
             esac
-            sleep 3
+            sleep 2
           done
           exit 1
+      - name: Record the tested revision
+        id: revision
+        if: success() && needs.plan.outputs.mode == 'full' && needs.ci.result == 'success'
+        run: echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"

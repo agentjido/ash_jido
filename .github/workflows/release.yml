@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       skip_tests:
-        description: "Skip tests before release"
+        description: "Skip only the extra release test. Full CI and audit are required."
         required: false
         type: boolean
         default: false
@@ -46,7 +46,19 @@ permissions:
   contents: write
 
 jobs:
+  full:
+    name: Full checks
+    permissions:
+      contents: read
+      actions: read
+      statuses: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      release_sha: ${{ github.sha }}
+
   release:
+    needs: full
+    if: needs.full.result == 'success' && needs.full.outputs.tested_sha == github.sha
     name: Release
     uses: agentjido/github-actions/.github/workflows/jido-release.yml@v5
     with:
@@ -54,7 +66,11 @@ jobs:
       tag_name: ${{ inputs.tag_name || '' }}
       dry_run: ${{ inputs.dry_run || false }}
       hex_dry_run: ${{ inputs.hex_dry_run || false }}
-      skip_tests: ${{ inputs.skip_tests || false }}
+      # A manual publish must use the same commit as the tested tag.
+      preflight_command: >-
+        test "$(git rev-parse HEAD)" = "${{ needs.full.outputs.tested_sha }}" &&
+        mix hex.audit &&
+        (test "${{ inputs.skip_tests || false }}" = true || MIX_ENV=test mix test)
       version_override: ${{ inputs.version_override || '' }}
       release_command: .github/scripts/git-ops-release
     secrets:
